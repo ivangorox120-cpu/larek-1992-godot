@@ -24,9 +24,13 @@ jobs:
           repository: ivangorox120-cpu/larek-1992-unity
           path: larek_src
 
-      - name: Setup Android Debug Keystore
+      - name: Setup Environment, Python3 & Keystore
         run: |
-          mkdir -p /root/.android
+          apt-get update -qq && apt-get install -y -qq python3
+          mkdir -p /root/.android "$HOME/.local/share"
+          if [ -d /root/.local/share/godot ] && [ ! -e "$HOME/.local/share/godot" ]; then
+            ln -s /root/.local/share/godot "$HOME/.local/share/godot"
+          fi
           keytool -genkey -v -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Larek1992,O=Android,C=RU"
 
       - name: Assemble Godot 4.3 Project
