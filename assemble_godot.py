@@ -96,8 +96,11 @@ w("export_presets.cfg", '''
 name="Android"
 platform="Android"
 runnable=true
+dedicated_server=false
+custom_features=""
 export_filter="all_resources"
 include_filter="data/*.json,assets/video/*.bin,assets/video/*.mp4"
+exclude_filter=""
 export_path="build/larek-1992-build248-godot4.apk"
 
 [preset.0.options]
@@ -411,13 +414,16 @@ func _build_world() -> void:
 \tadd_child(_box(Vector3(1000, 1, 720), Vector3(0, -0.5, 0), Color(0.76, 0.78, 0.81)))
 \tadd_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
 \tvar apt := AssetRegistry.instantiate_model("apartment.glb", self)
-\tif apt != null: apt.position = Vector3(42.8, 2.6, 77.2)
+\tif apt != null:
+\t\tapt.position = Vector3(42.8, 2.6, 77.2)
 \tadd_child(_box(Vector3(0.68, 0.88, 0.62), Vector3(41.62, 3.04, 77.09), Color(0.94, 0.93, 0.89)))
 \tadd_child(_box(Vector3(0.64, 1.52, 0.60), Vector3(43.35, 3.36, 77.08), Color(0.91, 0.90, 0.86)))
 \tvar tv := AssetRegistry.instantiate_model("rubin.glb", self)
-\tif tv != null: tv.position = Vector3(44.6, 3.35, 75.1)
+\tif tv != null:
+\t\ttv.position = Vector3(44.6, 3.35, 75.1)
 \tvar rad := AssetRegistry.instantiate_model("radio.glb", self)
-\tif rad != null: rad.position = Vector3(40.8, 3.45, 75.0)
+\tif rad != null:
+\t\trad.position = Vector3(40.8, 3.45, 75.0)
 \tadd_child(_box(Vector3(3.4, 2.7, 2.6), Vector3(0, 1.35, 0), Color(0.24, 0.38, 0.48)))
 \tvar kl := OmniLight3D.new()
 \tkl.position = Vector3(0, 2.45, 1.6)
@@ -426,15 +432,61 @@ func _build_world() -> void:
 \tkl.omni_range = 12.0
 \tadd_child(kl)
 \tvar stop := AssetRegistry.instantiate_model("busstop.glb", self)
-\tif stop != null: stop.position = Vector3(8.0, 0.0, 3.55)
+\tif stop != null:
+\t\tstop.position = Vector3(8.0, 0.0, 3.55)
 \t_bus = Node3D.new()
 \tAssetRegistry.instantiate_model("paz652.glb", _bus)
 \t_bus.position = Vector3(-20.0, 0.0, 8.4)
 \tadd_child(_bus)
-\tfor i in range(6):
-\t\tvar nm := ["npc_x_man_w1.glb", "npc_x_woman_w1.glb", "npc_x_gop_w1.glb", "npc_x_grandma_w1.glb", "npc_x_marat.glb", "npc_x_zina.glb"][i]
-\t\tvar n := AssetRegistry.instantiate_model(nm, self)
-\t\tif n != null: n.position = Vector3(-6.0 + float(i) * 3.5, 0.0, 5.2)
+\tvar npc_models := ["npc_x_man_w1.glb", "npc_x_woman_w1.glb", "npc_x_gop_w1.glb", "npc_x_grandma_w1.glb", "npc_x_marat.glb", "npc_x_zina.glb"]
+\tfor i in range(npc_models.size()):
+\t\tvar n := AssetRegistry.instantiate_model(npc_models[i], self)
+\t\tif n != null:
+\t\t\tn.position = Vector3(-6.0 + float(i) * 3.5, 0.0, 5.2)
+
+func _add_btn(parent: Node, label_txt: String, cb: Callable) -> void:
+\tvar b := Button.new()
+\tb.text = label_txt
+\tb.pressed.connect(cb)
+\tparent.add_child(b)
+
+func _tp_apt() -> void:
+\tplayer.global_position = Vector3(41.8, 2.7, 76.2)
+
+func _tp_kiosk() -> void:
+\tplayer.global_position = Vector3(0.0, 0.3, 4.2)
+
+func _toggle_tv() -> void:
+\tGameState.state["tv_on"] = not bool(GameState.state["tv_on"])
+\tGameState.state["tv_channel"] = (int(GameState.state["tv_channel"]) % 10) + 1
+\tAudioManager.set_tv(Vector3(44.6, 3.35, 75.1), bool(GameState.state["tv_on"]), int(GameState.state["tv_channel"]))
+\tGameState.notify("ТВ Рубин: канал %d" % int(GameState.state["tv_channel"]), 2.0)
+
+func _toggle_radio() -> void:
+\tGameState.state["radio_on"] = not bool(GameState.state["radio_on"])
+\tAudioManager.set_radio(Vector3(40.8, 3.45, 75.0), bool(GameState.state["radio_on"]))
+
+func _do_save() -> void:
+\tGameState.save_game()
+
+func _toggle_admin() -> void:
+\t_admin_box.visible = not _admin_box.visible
+
+func _unlock_admin() -> void:
+\tif _admin_in.text == GameState.ADMIN_CODE:
+\t\tGameState.admin_enabled = true
+\t\t_admin_tools.visible = true
+\t\tGameState.notify("Админ-панель открыта", 2.0)
+
+func _add_5000() -> void:
+\tGameState.add_money(5000)
+
+func _on_toast(m: String, d: float) -> void:
+\t_toast_lbl.text = m
+\t_toast_t = d
+
+func _on_prompt(t: String) -> void:
+\t_prompt_lbl.text = t
 
 func _build_hud() -> void:
 \tvar hud := CanvasLayer.new()
@@ -451,26 +503,12 @@ func _build_hud() -> void:
 \tvar row := HBoxContainer.new()
 \trow.position = Vector2(720, 14)
 \thud.add_child(row)
-\tfor cfg in [
-\t\t["Кв.4", func(): player.global_position = Vector3(41.8, 2.7, 76.2)],
-\t\t["Ларёк", func(): player.global_position = Vector3(0, 0.3, 4.2)],
-\t\t["ТВ", func():
-\t\t\tGameState.state["tv_on"] = not bool(GameState.state["tv_on"])
-\t\t\tGameState.state["tv_channel"] = (int(GameState.state["tv_channel"]) % 10) + 1
-\t\t\tAudioManager.set_tv(Vector3(44.6, 3.35, 75.1), bool(GameState.state["tv_on"]), int(GameState.state["tv_channel"]))
-\t\t\tGameState.notify("ТВ Рубин: канал %d" % int(GameState.state["tv_channel"]), 2.0)
-\t\t],
-\t\t["Радио", func():
-\t\t\tGameState.state["radio_on"] = not bool(GameState.state["radio_on"])
-\t\t\tAudioManager.set_radio(Vector3(40.8, 3.45, 75.0), bool(GameState.state["radio_on"]))
-\t\t],
-\t\t["Сохр", func(): GameState.save_game()],
-\t\t["Админ", func(): _admin_box.visible = not _admin_box.visible]
-\t]:
-\t\tvar b := Button.new()
-\t\tb.text = cfg[0]
-\t\tb.pressed.connect(cfg[1])
-\t\trow.add_child(b)
+\t_add_btn(row, "Кв.4", _tp_apt)
+\t_add_btn(row, "Ларёк", _tp_kiosk)
+\t_add_btn(row, "ТВ", _toggle_tv)
+\t_add_btn(row, "Радио", _toggle_radio)
+\t_add_btn(row, "Сохр", _do_save)
+\t_add_btn(row, "Админ", _toggle_admin)
 
 \t_admin_box = PanelContainer.new()
 \t_admin_box.visible = false
@@ -479,28 +517,17 @@ func _build_hud() -> void:
 \t_admin_in = LineEdit.new()
 \t_admin_in.placeholder_text = "Код (larek1992)"
 \t_admin_in.secret = true
-\tvar ub := Button.new()
-\tub.text = "Открыть админку"
-\tub.pressed.connect(func():
-\t\tif _admin_in.text == GameState.ADMIN_CODE:
-\t\t\tGameState.admin_enabled = true
-\t\t\t_admin_tools.visible = true
-\t\t\tGameState.notify("Админ-панель открыта", 2.0)
-\t)
+\tvb.add_child(_admin_in)
+\t_add_btn(vb, "Открыть админку", _unlock_admin)
 \t_admin_tools = VBoxContainer.new()
 \t_admin_tools.visible = false
-\tvar mb := Button.new()
-\tmb.text = "+5000 руб."
-\tmb.pressed.connect(func(): GameState.add_money(5000))
-\t_admin_tools.add_child(mb)
-\tvb.add_child(_admin_in)
-\tvb.add_child(ub)
+\t_add_btn(_admin_tools, "+5000 руб.", _add_5000)
 \tvb.add_child(_admin_tools)
 \t_admin_box.add_child(vb)
 \thud.add_child(_admin_box)
 
-\tGameState.toast_requested.connect(func(m: String, d: float): _toast_lbl.text = m; _toast_t = d)
-\tplayer.prompt_changed.connect(func(t: String): _prompt_lbl.text = t)
+\tGameState.toast_requested.connect(_on_toast)
+\tplayer.prompt_changed.connect(_on_prompt)
 
 func _process(delta: float) -> void:
 \t_bus_t += delta
@@ -508,7 +535,8 @@ func _process(delta: float) -> void:
 \t\t_bus.position.x = -60.0 + fmod(_bus_t * 8.0, 160.0)
 \tif _toast_t > 0.0:
 \t\t_toast_t -= delta
-\t\tif _toast_t <= 0.0: _toast_lbl.text = ""
+\t\tif _toast_t <= 0.0:
+\t\t\t_toast_lbl.text = ""
 \t_top_lbl.text = "1992 | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), int(GameState.state["money"])]
 
 func _input(event: InputEvent) -> void:
@@ -516,14 +544,22 @@ func _input(event: InputEvent) -> void:
 \t\tvar ev := event as InputEventScreenTouch
 \t\tvar hw := get_viewport().get_visible_rect().size.x * 0.5
 \t\tif ev.pressed:
-\t\t\tif ev.position.x < hw and _joy_id == -1: _joy_id = ev.index; _joy_orig = ev.position
-\t\t\telif ev.position.x >= hw and _look_id == -1: _look_id = ev.index
+\t\t\tif ev.position.x < hw and _joy_id == -1:
+\t\t\t\t_joy_id = ev.index
+\t\t\t\t_joy_orig = ev.position
+\t\t\telif ev.position.x >= hw and _look_id == -1:
+\t\t\t\t_look_id = ev.index
 \t\telse:
-\t\t\tif ev.index == _joy_id: _joy_id = -1; player.touch_move = Vector2.ZERO
-\t\t\telif ev.index == _look_id: _look_id = -1
+\t\t\tif ev.index == _joy_id:
+\t\t\t\t_joy_id = -1
+\t\t\t\tplayer.touch_move = Vector2.ZERO
+\t\t\telif ev.index == _look_id:
+\t\t\t\t_look_id = -1
 \telif event is InputEventScreenDrag:
 \t\tvar dev := event as InputEventScreenDrag
-\t\tif dev.index == _joy_id: player.touch_move = ((dev.position - _joy_orig) / 80.0).limit_length(1.0)
-\t\telif dev.index == _look_id: player.apply_look(dev.relative * 0.0045)
+\t\tif dev.index == _joy_id:
+\t\t\tplayer.touch_move = ((dev.position - _joy_orig) / 80.0).limit_length(1.0)
+\t\telif dev.index == _look_id:
+\t\t\tplayer.apply_look(dev.relative * 0.0045)
 ''')
 print("Godot 4.3 project assembled successfully!")
