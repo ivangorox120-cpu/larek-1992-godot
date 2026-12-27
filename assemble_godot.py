@@ -607,8 +607,146 @@ func _box(sz: Vector3, pos: Vector3, col: Color) -> StaticBody3D:
 \tsb.add_child(mi)
 \treturn sb
 
+func _visual_box(sz: Vector3, pos: Vector3, col: Color, parent: Node3D = null) -> MeshInstance3D:
+	var mesh_instance := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = sz
+	mesh_instance.mesh = box_mesh
+	mesh_instance.position = pos
+	mesh_instance.material_override = AssetRegistry.make_mat(col)
+	if parent == null:
+		add_child(mesh_instance)
+	else:
+		parent.add_child(mesh_instance)
+	return mesh_instance
+
+func _label3d(parent: Node3D, value: String, pos: Vector3, size: float = 0.12, color: Color = Color.WHITE) -> void:
+	var label := Label3D.new()
+	label.text = value
+	label.position = pos
+	label.font_size = 48
+	label.pixel_size = size / 48.0
+	label.modulate = color
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	label.no_depth_test = false
+	parent.add_child(label)
+
+func _build_city_roads() -> void:
+	var snow_color := Color(0.79, 0.84, 0.88)
+	var asphalt := Color(0.19, 0.21, 0.23)
+	var sidewalk := Color(0.49, 0.52, 0.53)
+	_visual_box(Vector3(960,0.3,680),Vector3(-70,-0.18,45),snow_color)
+	_visual_box(Vector3(640,0.03,11),Vector3(-50,0.005,8.4),asphalt)
+	_visual_box(Vector3(340,0.03,11),Vector3(30,0.005,89.5),asphalt)
+	_visual_box(Vector3(520,0.03,10),Vector3(90,0.005,61.6),asphalt)
+	_visual_box(Vector3(220,0.04,3.6),Vector3(0,0.02,3.4),sidewalk)
+	_visual_box(Vector3(120,0.04,3.4),Vector3(42,0.02,66.2),sidewalk)
+	var brick := Color(0.49,0.51,0.52)
+	var roof := Color(0.27,0.28,0.30)
+	_visual_box(Vector3(7.8,12.5,16.8),Vector3(30.9,6.25,75.6),brick)
+	_visual_box(Vector3(7.4,12.5,16.8),Vector3(53.3,6.25,75.6),brick)
+	_visual_box(Vector3(8.4,12.5,9.6),Vector3(45.4,6.25,78.9),brick)
+	_visual_box(Vector3(13,0.14,10),Vector3(42,12.82,79),roof)
+	_visual_box(Vector3(13.1,0.06,10.1),Vector3(42,12.92,79),snow_color)
+	for i in range(10):
+		var tree := AssetRegistry.instantiate_model("tree.glb", self)
+		if tree != null:
+			var x := -72.0 + float(i) * 31.0
+			tree.position = Vector3(x, 0.0, -8.0 if i % 2 == 0 else 25.0)
+			tree.scale = Vector3.ONE * (0.8 + float(i % 3) * 0.18)
+	for i in range(8):
+		var bush := AssetRegistry.instantiate_model("bush.glb", self)
+		if bush != null:
+			bush.position = Vector3(-40.0 + float(i) * 28.0, 0.0, 17.0)
+	var car_data := [
+		{"model":"vaz2101.glb","pos":Vector3(26.0,0.0,13.4),"rot":PI},
+		{"model":"vaz2107.glb","pos":Vector3(-18.0,0.0,3.1),"rot":0.0},
+		{"model":"bmw733i.glb","pos":Vector3(34.0,0.0,3.0),"rot":PI}
+	]
+	for car in car_data:
+		var vehicle := AssetRegistry.instantiate_model(str(car.model), self)
+		if vehicle != null:
+			vehicle.position = car.pos
+			vehicle.rotation.y = float(car.rot)
+
+func _build_kiosk() -> void:
+	var root := Node3D.new()
+	root.name = "Киоск Союзпечать"
+	add_child(root)
+	var outer := Color(0.09,0.26,0.45)
+	var inner := Color(0.72,0.68,0.58)
+	var floor_color := Color(0.40,0.31,0.21)
+	var metal := Color(0.53,0.55,0.56)
+	_visual_box(Vector3(3.0,0.04,2.4),Vector3(0,0.02,0),floor_color,root)
+	_visual_box(Vector3(1.9,2.5,0.06),Vector3(-0.55,1.25,-1.2),outer,root)
+	_visual_box(Vector3(0.3,2.5,0.06),Vector3(1.35,1.25,-1.2),outer,root)
+	_visual_box(Vector3(0.06,2.5,2.4),Vector3(-1.5,1.25,0),outer,root)
+	_visual_box(Vector3(0.06,2.5,2.4),Vector3(1.5,1.25,0),outer,root)
+	_visual_box(Vector3(3.0,1.0,0.06),Vector3(0,0.5,1.2),inner,root)
+	_visual_box(Vector3(3.0,0.36,0.06),Vector3(0,2.32,1.2),outer,root)
+	_visual_box(Vector3(3.42,0.1,2.85),Vector3(0,2.55,0.08),metal,root)
+	_visual_box(Vector3(3.44,0.06,2.86),Vector3(0,2.63,0.08),Color(0.93,0.96,1.0),root)
+	for i in range(8):
+		var stripe := outer if i % 2 == 0 else Color(0.94,0.93,0.88)
+		_visual_box(Vector3(0.31,1.75,0.02),Vector3(-1.36 + float(i)*0.39,1.58,-1.24),stripe,root)
+	_visual_box(Vector3(2.9,0.1,0.52),Vector3(0,1.0,1.06),Color(0.44,0.29,0.16),root)
+	_visual_box(Vector3(0.92,0.33,0.012),Vector3(0,1.19,1.23),Color(0.60,0.74,0.80),root)
+	_visual_box(Vector3(0.8,2.04,0.05),Vector3(0.8,1.02,-1.21),Color(0.35,0.29,0.20),root)
+	_visual_box(Vector3(1.78,0.30,0.08),Vector3(0,2.9,0.7),Color(0.08,0.26,0.46),root)
+	_label3d(root,"СОЮЗПЕЧАТЬ",Vector3(0,2.88,0.76),0.14,Color(0.98,0.97,0.93))
+	_label3d(root,"ЛАРЁК · 24 ЧАСА",Vector3(0,3.05,1.23),0.10,Color(1.0,0.22,0.60))
+	var radio := AssetRegistry.instantiate_model("radio.glb", root)
+	if radio != null:
+		radio.position = Vector3(-0.85,1.2,-0.5)
+	var fridge := AssetRegistry.instantiate_model("fridge_zil.glb", root)
+	if fridge != null:
+		fridge.position = Vector3(0.9,0.05,-0.45)
+		fridge.scale = Vector3.ONE * 0.72
+
+func _build_entrance() -> void:
+	var panel := Color(0.49,0.51,0.52)
+	var steel := Color(0.55,0.58,0.59)
+	var dark := Color(0.12,0.13,0.15)
+	_visual_box(Vector3(1.4,5.65,0.28),Vector3(35.5,2.82,74.1),panel)
+	_visual_box(Vector3(3.75,5.65,0.28),Vector3(39.33,2.82,74.1),panel)
+	_visual_box(Vector3(3.55,0.22,1.85),Vector3(36.825,2.96,73.18),panel)
+	_visual_box(Vector3(0.34,2.16,0.06),Vector3(36.37,1.08,74.1),steel)
+	_visual_box(Vector3(0.91,2.16,0.06),Vector3(36.995,1.08,74.1),steel)
+	_visual_box(Vector3(1.25,0.56,0.08),Vector3(36.825,2.46,74.1),dark)
+	_visual_box(Vector3(0.16,0.24,0.05),Vector3(38.1,1.5,73.92),Color(0.24,0.26,0.28))
+	_label3d(self,"ВИЗИТ · 1992",Vector3(38.1,1.68,73.88),0.04,Color(0.94,0.90,0.78))
+	_visual_box(Vector3(0.12,0.14,0.03),Vector3(35.9,1.2,73.92),Color(0.72,0.14,0.11))
+	_label3d(self,"ВЫХОД",Vector3(35.9,1.4,73.88),0.04,Color(0.95,0.94,0.90))
+
+func _build_apartment_interior() -> void:
+	var wall := Color(0.74,0.69,0.59)
+	var tile := Color(0.55,0.72,0.79)
+	var paint := Color(0.62,0.66,0.63)
+	_visual_box(Vector3(8.4,0.1,9.6),Vector3(45.4,2.55,78.9),Color(0.46,0.32,0.20))
+	_visual_box(Vector3(8.4,0.1,9.6),Vector3(45.4,5.6,78.9),paint)
+	_visual_box(Vector3(0.14,3.0,9.4),Vector3(44.1,4.1,78.9),wall)
+	_visual_box(Vector3(0.14,3.0,9.4),Vector3(49.6,4.1,78.9),wall)
+	_visual_box(Vector3(0.14,3.0,3.8),Vector3(42.9,4.1,75.9),tile)
+	_visual_box(Vector3(8.4,3.0,0.14),Vector3(45.4,4.1,83.75),wall)
+	_visual_box(Vector3(8.4,3.0,0.14),Vector3(45.4,4.1,74.15),wall)
+	_visual_box(Vector3(0.58,0.9,0.58),Vector3(41.62,3.05,77.1),Color(0.82,0.82,0.78))
+	_visual_box(Vector3(1.3,0.8,0.8),Vector3(43.2,3.0,76.5),Color(0.52,0.34,0.18))
+	_visual_box(Vector3(1.3,0.5,2.0),Vector3(47.9,2.85,81.6),Color(0.52,0.46,0.40))
+	_visual_box(Vector3(1.2,0.76,0.62),Vector3(48.4,2.98,74.9),Color(0.44,0.26,0.14))
+	_visual_box(Vector3(3.2,0.02,2.4),Vector3(46.9,2.62,78.4),Color(0.52,0.20,0.18))
+	var chair := AssetRegistry.instantiate_model("chair.glb", self)
+	if chair != null:
+		chair.position = Vector3(47.2,2.6,75.6)
+	var old_chair := AssetRegistry.instantiate_model("chair_old.glb", self)
+	if old_chair != null:
+		old_chair.position = Vector3(48.2,2.6,80.8)
+
 func _build_world() -> void:
 \tadd_child(_box(Vector3(1000, 1, 720), Vector3(0, -0.5, 0), Color(0.76, 0.78, 0.81)))
+\t_build_city_roads()
+\t_build_kiosk()
+\t_build_entrance()
+\t_build_apartment_interior()
 \tadd_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
 \tvar apt := AssetRegistry.instantiate_model("apartment.glb", self)
 \tif apt != null:
@@ -627,7 +765,6 @@ func _build_world() -> void:
 \tvar alarm := AssetRegistry.instantiate_model("vityaz.glb", self)
 \tif alarm != null:
 \t\talarm.position = Vector3(48.10, 3.38, 76.40)
-\tadd_child(_box(Vector3(3.4, 2.7, 2.6), Vector3(0, 1.35, 0), Color(0.24, 0.38, 0.48)))
 \tvar kl := OmniLight3D.new()
 \tkl.position = Vector3(0, 2.45, 1.6)
 \tkl.light_color = Color(1.0, 0.90, 0.65)
