@@ -1384,15 +1384,23 @@ func _update_bus(delta: float) -> void:
     if _bus_follow == null or _bus_path == null:
         return
     if _bus_wait > 0.0:
+        _bus_follow.h_offset = move_toward(_bus_follow.h_offset, _bus_current_pocket_offset, delta * 2.0)
         _bus_wait = maxf(0.0, _bus_wait - delta)
         return
     var length := _bus_path.curve.get_baked_length()
     if length <= 0.0:
         return
     var target := _bus_stop_offsets[_bus_next_stop]
+    var pocket_target := _bus_stop_pocket_offsets[_bus_next_stop]
     var distance_to_stop := fposmod(target - _bus_follow.progress, length)
+    if distance_to_stop < 9.0:
+        _bus_follow.h_offset = move_toward(_bus_follow.h_offset, pocket_target, delta * 1.8)
+    else:
+        _bus_follow.h_offset = move_toward(_bus_follow.h_offset, 0.0, delta * 1.8)
     if distance_to_stop <= _bus_speed * delta + 0.35:
         _bus_follow.progress = target
+        _bus_current_pocket_offset = pocket_target
+        _bus_follow.h_offset = pocket_target
         _bus_wait = 8.0
         _bus_next_stop = (_bus_next_stop + 1) % _bus_stop_offsets.size()
     else:
