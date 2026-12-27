@@ -56,7 +56,8 @@ jobs:
           unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.3.stable/"
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
-          keytool -genkey -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Larek1992,O=Android,C=RU"
+          keytool -genkey -v -keystore "$HOME/.android/debug.keystore" -storetype JKS -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Larek1992,O=Android,C=RU"
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storetype JKS -storepass android -alias androiddebugkey
           cat > "$HOME/.config/godot/editor_settings-4.tres" << EOF
           [gd_resource type="EditorSettings" format=3]
 
