@@ -458,24 +458,36 @@ func apply_look(d: Vector2) -> void:
 \thead.rotation.x = pitch
 
 func _physics_process(delta: float) -> void:
-\tif not is_on_floor():
-\t\tvelocity.y -= 14.5 * delta
-\tif Input.is_key_pressed(KEY_SPACE) and is_on_floor():
-\t\tvelocity.y = 4.6
-\tvar mv := touch_move
-\tif Input.is_key_pressed(KEY_W): mv.y -= 1.0
-\tif Input.is_key_pressed(KEY_S): mv.y += 1.0
-\tif Input.is_key_pressed(KEY_A): mv.x -= 1.0
-\tif Input.is_key_pressed(KEY_D): mv.x += 1.0
-\tvar dir := (transform.basis * Vector3(mv.x, 0, mv.y)).normalized()
-\tvar speed := 3.8
-\tif sprint_enabled or Input.is_key_pressed(KEY_SHIFT):
-\t\tspeed = 6.0
-\tif crouched:
-\t\tspeed = 2.1
-\tvelocity.x = dir.x * speed
-\tvelocity.z = dir.z * speed
-\tmove_and_slide()
+\tif GameState.rope.is_attached:
+\t\tvar ladder_move := touch_move.y
+\t\tif Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+\t\t\tladder_move = -1.0
+\t\telif Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+\t\t\tladder_move = 1.0
+\t\tGameState.rope.set_original_ladder_input(ladder_move)
+\t\tGameState.rope.tick(delta)
+\t\tglobal_position = Vector3(40.7, 2.6 + GameState.rope.height, 74.8)
+\t\tvelocity = Vector3.ZERO
+\t\tmove_and_slide()
+\telse:
+	if not is_on_floor():
+	\t\tvelocity.y -= 14.5 * delta
+	\tif Input.is_key_pressed(KEY_SPACE) and is_on_floor():
+	\t\tvelocity.y = 4.6
+	\tvar mv := touch_move
+	\tif Input.is_key_pressed(KEY_W): mv.y -= 1.0
+	\tif Input.is_key_pressed(KEY_S): mv.y += 1.0
+	\tif Input.is_key_pressed(KEY_A): mv.x -= 1.0
+	\tif Input.is_key_pressed(KEY_D): mv.x += 1.0
+	\tvar dir := (transform.basis * Vector3(mv.x, 0, mv.y)).normalized()
+	\tvar speed := 3.8
+	\tif sprint_enabled or Input.is_key_pressed(KEY_SHIFT):
+	\t\tspeed = 6.0
+	\tif crouched:
+	\t\tspeed = 2.1
+	\tvelocity.x = dir.x * speed
+	\tvelocity.z = dir.z * speed
+	\tmove_and_slide()
 \tif is_on_floor() and Vector2(velocity.x, velocity.z).length() > 0.5:
 \t\t_step_acc += Vector2(velocity.x, velocity.z).length() * delta
 \t\tif _step_acc > 1.7:
