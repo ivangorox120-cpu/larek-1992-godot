@@ -1005,6 +1005,7 @@ func _toggle_entrance_door() -> void:
         return
     if GameState.doors.try_open_entrance(false):
         _entrance_door_actor.prompt_text = "Закрыть дверь подъезда"
+        AudioManager.play_3d("stuk.mp3", Vector3(36.825,1.0,74.1), -8.0)
     else:
         GameState.notify("Сначала наберите код 1992 на домофоне", 2.0)
 
@@ -1016,6 +1017,7 @@ func _submit_intercom() -> void:
     if GameState.doors.submit_intercom(_intercom_input.text):
         if GameState.doors.try_open_entrance(false):
             _entrance_door_actor.prompt_text = "Закрыть дверь подъезда"
+            AudioManager.play_3d("stuk.mp3", Vector3(36.825,1.0,74.1), -8.0)
             GameState.notify("Домофон: доступ разрешён", 2.0)
             _intercom_panel.visible = false
             _intercom_input.clear()
@@ -1024,8 +1026,10 @@ func _submit_intercom() -> void:
 
 func _press_exit_button() -> void:
     GameState.doors.press_exit_button()
+    AudioManager.play_3d("stuk.mp3", Vector3(35.9,1.2,73.92), -6.0)
     if GameState.doors.try_open_entrance(true):
         _entrance_door_actor.prompt_text = "Закрыть дверь подъезда"
+        AudioManager.play_3d("stuk.mp3", Vector3(36.825,1.0,74.1), -8.0)
         GameState.notify("Кнопка выхода нажата", 1.5)
 
 func _build_world() -> void:
