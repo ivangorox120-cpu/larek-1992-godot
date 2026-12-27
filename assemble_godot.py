@@ -1045,6 +1045,10 @@ w("scripts/core/day_cycle.gd", '''
 extends RefCounted
 signal day_changed(day: int)
 signal time_changed(hour: int, minute: int)
+signal weather_changed(state: String)
+
+const WEATHER_NAMES := ["ясно", "пасмурно", "морось", "дождь", "небольшой снег", "снег", "буран"]
+const WEATHER_STATES := ["clear", "overcast", "drizzle", "rain", "light", "normal", "blizzard"]
 
 var year: int = 1992
 var month: int = 11
@@ -1052,7 +1056,18 @@ var day: int = 14
 var hour: int = 8
 var minute: int = 15
 var game_minutes_per_real_second: float = 1.0
+var weather: String = "normal"
+var weather_name: String = "снег"
+var snow: float = 0.65
+var wind: float = 0.3
+var fog: float = 0.0
+var rain: float = 0.0
 var _minute_accumulator: float = 0.0
+var _weather_seed: int = 1992
+
+var is_night: bool:
+	get:
+		return hour < 7 or hour >= 21
 
 func update(delta: float) -> void:
 	if delta <= 0.0:
@@ -1079,6 +1094,7 @@ func _advance_one_minute() -> void:
 				if month > 12:
 					month = 1
 					year += 1
+			_apply_weather(false)
 			day_changed.emit(day)
 	time_changed.emit(hour, minute)
 
@@ -1091,8 +1107,53 @@ static func _days_in_month(m: int, y: int) -> int:
 func format_clock() -> String:
 	return "%02d:%02d" % [hour, minute]
 
+func set_weather(state: String) -> bool:
+	var idx := WEATHER_STATES.find(state.strip_edges().to_lower())
+	if idx < 0:
+		idx = WEATHER_NAMES.find(state.strip_edges().to_lower())
+	if idx < 0:
+		return false
+	_apply_weather_kind(idx, _hash01(day + 7919))
+	return true
+
+func _apply_weather(initial: bool) -> void:
+	var value := _hash01(day)
+	var kind := 5 if initial and day == 1 else 0
+	if not (initial and day == 1):
+		if value < 0.15: kind = 0
+		elif value < 0.35: kind = 1
+		elif value < 0.50: kind = 2
+		elif value < 0.62: kind = 3
+		elif value < 0.78: kind = 4
+		elif value < 0.92: kind = 5
+		else: kind = 6
+	_apply_weather_kind(kind, value)
+
+func _apply_weather_kind(kind: int, value: float) -> void:
+	var jitter := absf(value - 0.5) * 0.4
+	weather = WEATHER_STATES[kind]
+	weather_name = WEATHER_NAMES[kind]
+	snow = clampf((0.28 if kind == 4 else 0.65 if kind == 5 else 1.0 if kind == 6 else 0.0) + jitter * 0.2, 0.0, 1.0)
+	wind = clampf((1.0 if kind == 6 else 0.55 if kind == 3 else 0.3) + jitter, 0.0, 1.0)
+	fog = clampf((0.8 if kind == 6 else 0.35 if kind in [2, 3] else 0.15 if kind == 1 else 0.0) + jitter * 0.2, 0.0, 1.0)
+	rain = clampf((1.0 if kind == 3 else 0.35 if kind == 2 else 0.0) + jitter * 0.1, 0.0, 1.0)
+	weather_changed.emit(weather)
+
+func _hash01(day_value: int) -> float:
+	var x: int = int((day_value * 92837111) ^ (_weather_seed * 689287499)) & 0xffffffff
+	x = (x ^ (x >> 16)) & 0xffffffff
+	x = (x * 0x7feb352d) & 0xffffffff
+	x = (x ^ (x >> 15)) & 0xffffffff
+	x = (x * 0x846ca68b) & 0xffffffff
+	x = (x ^ (x >> 16)) & 0xffffffff
+	return float(x & 0xffffff) / 16777216.0
+
 func capture() -> Dictionary:
-	return {"year": year, "month": month, "day": day, "hour": hour, "minute": minute, "remainder": _minute_accumulator}
+	return {
+		"year": year, "month": month, "day": day, "hour": hour, "minute": minute,
+		"remainder": _minute_accumulator, "weather": weather,
+		"snow": snow, "wind": wind, "fog": fog, "rain": rain
+	}
 
 func restore(data: Dictionary) -> bool:
 	var y := int(data.get("year", 0))
@@ -1108,6 +1169,14 @@ func restore(data: Dictionary) -> bool:
 	hour = h
 	minute = n
 	_minute_accumulator = clampf(float(data.get("remainder", 0.0)), 0.0, 0.999999)
+	_apply_weather(false)
+	var saved_weather := str(data.get("weather", ""))
+	if not saved_weather.is_empty():
+		set_weather(saved_weather)
+	snow = clampf(float(data.get("snow", snow)), 0.0, 1.0)
+	wind = clampf(float(data.get("wind", wind)), 0.0, 1.0)
+	fog = clampf(float(data.get("fog", fog)), 0.0, 1.0)
+	rain = clampf(float(data.get("rain", rain)), 0.0, 1.0)
 	return true
 ''')
 
