@@ -698,6 +698,12 @@ var _apartment_door_actor: Variant
 var _entrance_door_actor: Variant
 var _apartment_door_pivot: Node3D
 var _entrance_door_pivot: Node3D
+var _ladder_base_actor: Variant
+var _ladder_top_actor: Variant
+var _roof_hatch_actor: Variant
+var _roof_exit_actor: Variant
+var _roof_hatch_pivot: Node3D
+var _roof_hatch_collision: CollisionShape3D
 var _intercom_panel: PanelContainer
 var _intercom_input: LineEdit
 var _inventory_panel: PanelContainer
@@ -1079,12 +1085,126 @@ func _press_exit_button() -> void:
         AudioManager.play_3d("stuk.mp3", Vector3(36.825,1.0,74.1), -8.0)
         GameState.notify("Кнопка выхода нажата", 1.5)
 
+func _build_ladder() -> void:
+    var ladder_root := Node3D.new()
+    ladder_root.position = Vector3(40.7,2.6,74.8)
+    add_child(ladder_root)
+    _visual_box(Vector3(0.08,10.92,0.08),Vector3(-0.35,5.46,0.0),Color(0.28,0.30,0.31),ladder_root)
+    _visual_box(Vector3(0.08,10.92,0.08),Vector3(0.35,5.46,0.0),Color(0.28,0.30,0.31),ladder_root)
+    for rung in range(36):
+        var rung_y := 0.18 + float(rung) * 0.30
+        if rung_y > 10.75:
+            break
+        _visual_box(Vector3(0.72,0.05,0.06),Vector3(0.0,rung_y,0.0),Color(0.48,0.49,0.50),ladder_root)
+
+    _roof_hatch_pivot = Node3D.new()
+    _roof_hatch_pivot.position = Vector3(40.0,12.86,74.15)
+    add_child(_roof_hatch_pivot)
+    _visual_box(Vector3(1.4,0.08,1.2),Vector3(0.7,0.0,0.6),Color(0.30,0.25,0.19),_roof_hatch_pivot)
+
+    _ladder_base_actor = load("res://scripts/world/door_actor.gd").new()
+    _ladder_base_actor.position = Vector3(40.7,3.2,74.8)
+    _ladder_base_actor.prompt_text = "Влезть на лестницу"
+    _ladder_base_actor.interaction_range = 1.5
+    var base_shape := CollisionShape3D.new()
+    var base_box := BoxShape3D.new()
+    base_box.size = Vector3(0.9,1.0,0.9)
+    base_shape.shape = base_box
+    _ladder_base_actor.add_child(base_shape)
+    _ladder_base_actor.requested.connect(_enter_ladder)
+    add_child(_ladder_base_actor)
+
+    _ladder_top_actor = load("res://scripts/world/door_actor.gd").new()
+    _ladder_top_actor.position = Vector3(40.7,13.52,74.8)
+    _ladder_top_actor.prompt_text = "Выйти на крышу"
+    _ladder_top_actor.interaction_range = 2.0
+    var top_shape := CollisionShape3D.new()
+    var top_box := BoxShape3D.new()
+    top_box.size = Vector3(0.9,0.8,0.9)
+    top_shape.shape = top_box
+    _ladder_top_actor.add_child(top_shape)
+    _ladder_top_actor.requested.connect(_exit_ladder_to_roof)
+    add_child(_ladder_top_actor)
+
+    _roof_hatch_actor = load("res://scripts/world/door_actor.gd").new()
+    _roof_hatch_actor.position = Vector3(40.7,12.86,74.75)
+    _roof_hatch_actor.prompt_text = "Открыть люк крыши"
+    _roof_hatch_actor.interaction_range = 2.0
+    _roof_hatch_collision = CollisionShape3D.new()
+    var hatch_box := BoxShape3D.new()
+    hatch_box.size = Vector3(1.4,0.12,1.2)
+    _roof_hatch_collision.shape = hatch_box
+    _roof_hatch_actor.add_child(_roof_hatch_collision)
+    _roof_hatch_actor.requested.connect(_toggle_roof_hatch)
+    add_child(_roof_hatch_actor)
+
+    _roof_exit_actor = load("res://scripts/world/door_actor.gd").new()
+    _roof_exit_actor.position = Vector3(40.7,14.52,75.95)
+    _roof_exit_actor.prompt_text = "Спуститься к лестнице"
+    _roof_exit_actor.interaction_range = 2.0
+    var roof_exit_shape := CollisionShape3D.new()
+    var roof_exit_box := BoxShape3D.new()
+    roof_exit_box.size = Vector3(0.9,0.9,0.9)
+    roof_exit_shape.shape = roof_exit_box
+    _roof_exit_actor.add_child(roof_exit_shape)
+    _roof_exit_actor.requested.connect(_reenter_ladder)
+    add_child(_roof_exit_actor)
+
+func _enter_ladder() -> void:
+    if GameState.rope.is_attached:
+        if GameState.rope.at_bottom:
+            GameState.rope.detach()
+            player.global_position = Vector3(40.7,2.7,74.8)
+        else:
+            GameState.notify("Продолжайте подъём или спуск по лестнице", 1.5)
+        return
+    GameState.rope.attach(0.0,GameState.rope.max_height)
+    player.global_position = Vector3(40.7,2.6,74.8)
+    player.velocity = Vector3.ZERO
+    GameState.notify("Лестница: вверх / вниз или W / S", 2.0)
+
+func _exit_ladder_to_roof() -> void:
+    if not GameState.rope.is_attached or not GameState.rope.at_top:
+        GameState.notify("Сначала поднимитесь и откройте люк", 2.0)
+        return
+    GameState.rope.detach()
+    player.global_position = Vector3(40.7,13.0,75.95)
+    player.velocity = Vector3.ZERO
+
+func _reenter_ladder() -> void:
+    if GameState.rope.is_attached:
+        if GameState.rope.at_top:
+            GameState.rope.detach()
+            player.global_position = Vector3(40.7,13.0,75.95)
+        else:
+            GameState.notify("Вы уже на лестнице", 1.5)
+        return
+    GameState.rope.attach_at_top(0.0,GameState.rope.max_height)
+    player.global_position = Vector3(40.7,2.6 + GameState.rope.height,74.8)
+    player.velocity = Vector3.ZERO
+
+func _toggle_roof_hatch() -> void:
+    if GameState.rope.hatch_open:
+        if GameState.rope.height > 10.26:
+            GameState.notify("Нельзя закрыть люк, пока вы наверху", 2.0)
+            return
+        GameState.rope.toggle_hatch()
+        GameState.rope.max_height = 10.26
+    else:
+        GameState.rope.toggle_hatch()
+        GameState.rope.max_height = 10.92
+    _roof_hatch_pivot.rotation.x = PI * 0.5 if GameState.rope.hatch_open else 0.0
+    _roof_hatch_collision.disabled = GameState.rope.hatch_open
+    _roof_hatch_actor.prompt_text = "Закрыть люк крыши" if GameState.rope.hatch_open else "Открыть люк крыши"
+    AudioManager.play_3d("stuk.mp3",Vector3(40.7,12.86,74.75),-8.0)
+
 func _build_world() -> void:
     add_child(_box(Vector3(1000, 1, 720), Vector3(0, -0.5, 0), Color(0.76, 0.78, 0.81)))
     _build_city_roads()
     _build_kiosk()
     _build_entrance()
     _build_doors()
+    _build_ladder()
     _build_apartment_interior()
     _build_fridge()
     add_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
@@ -1645,6 +1765,12 @@ func _process(delta: float) -> void:
         _apartment_door_pivot.rotation.y = -1.35 if GameState.doors.apartment_door_open else 0.0
     if _entrance_door_pivot != null:
         _entrance_door_pivot.rotation.y = -1.35 if GameState.doors.entrance_door_open else 0.0
+    if _roof_hatch_pivot != null:
+        _roof_hatch_pivot.rotation.x = PI * 0.5 if GameState.rope.hatch_open else 0.0
+        if _roof_hatch_collision != null:
+            _roof_hatch_collision.disabled = GameState.rope.hatch_open
+        if _roof_hatch_actor != null:
+            _roof_hatch_actor.prompt_text = "Закрыть люк крыши" if GameState.rope.hatch_open else "Открыть люк крыши"
     if _inventory_button != null:
         _inventory_button.visible = not GameState.is_playing_guitar
     if _guitar_hint_lbl != null:
