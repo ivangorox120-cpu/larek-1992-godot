@@ -402,7 +402,7 @@ func _ready() -> void:
 \tcamera.current = true
 \thead.add_child(camera)
 \tray = RayCast3D.new()
-\tray.target_position = Vector3(0, 0, -2.4)
+\tray.target_position = Vector3(0, -0.85, -3.8)
 \tcamera.add_child(ray)
 \tflashlight = SpotLight3D.new()
 \tflashlight.visible = false
@@ -538,8 +538,18 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 ''')
 
+w("scripts/world/kiosk_actor.gd", '''
+extends StaticBody3D
+signal requested
+func get_prompt() -> String:
+    return "Торговать в ларьке"
+func on_interact(_player: Node) -> void:
+    requested.emit()
+''')
+
 w("scripts/main.gd", '''
 extends Node3D
+const GoodsCatalog = preload("res://scripts/core/goods.gd")
 var player: PlayerController
 var _bus: Node3D
 var _bus_path: Path3D
@@ -552,6 +562,9 @@ var _npc_actors: Array[NpcActor] = []
 var _dialog_box: PanelContainer
 var _dialog_name: Label
 var _dialog_text: Label
+var _kiosk_panel: PanelContainer
+var _kiosk_list: VBoxContainer
+var _kiosk_money_lbl: Label
 var _bus_t: float = 0.0
 var _joy_id: int = -1
 var _joy_orig: Vector2 = Vector2.ZERO
@@ -701,6 +714,15 @@ func _build_kiosk() -> void:
 	if fridge != null:
 		fridge.position = Vector3(0.9,0.05,-0.45)
 		fridge.scale = Vector3.ONE * 0.72
+    var counter_actor := load("res://scripts/world/kiosk_actor.gd").new()
+    counter_actor.position = Vector3(0.0,1.05,1.05)
+    var counter_shape := CollisionShape3D.new()
+    var counter_box := BoxShape3D.new()
+    counter_box.size = Vector3(2.9,0.12,0.52)
+    counter_shape.shape = counter_box
+    counter_actor.add_child(counter_shape)
+    counter_actor.requested.connect(_open_kiosk)
+    add_child(counter_actor)
 
 func _build_entrance() -> void:
 	var panel := Color(0.49,0.51,0.52)
@@ -824,7 +846,60 @@ func _on_npc_spoken(npc_name: String, dialogue_id: String, line: String) -> void
 	_dialog_box.visible = true
 
 func _close_dialog() -> void:
-	_dialog_box.visible = false
+    _dialog_box.visible = false
+
+func _open_kiosk() -> void:
+    _refresh_kiosk_panel()
+    _kiosk_panel.visible = true
+
+func _close_kiosk() -> void:
+    _kiosk_panel.visible = false
+
+func _refresh_kiosk_panel() -> void:
+    if _kiosk_list == null:
+        return
+    for child in _kiosk_list.get_children():
+        child.queue_free()
+    _kiosk_money_lbl.text = "Наличные: %d ₽" % GameState.economy.money
+    for raw_id in GoodsCatalog.ALL:
+        var id := str(raw_id)
+        var good: Dictionary = GoodsCatalog.ALL[id]
+        var row := HBoxContainer.new()
+        var title := Label.new()
+        title.text = "%s · остаток %d · закупка %d ₽ · розница %d ₽" % [str(good.name), GameState.economy.quantity(id), GameState.economy.wholesale_price(id), GameState.economy.retail_price(id)]
+        title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(title)
+        var buy_button := Button.new()
+        buy_button.text = "Закупить +5"
+        buy_button.pressed.connect(_buy_stock.bind(id))
+        row.add_child(buy_button)
+        var sell_button := Button.new()
+        sell_button.text = "Продать 1"
+        sell_button.pressed.connect(_sell_stock.bind(id))
+        row.add_child(sell_button)
+        _kiosk_list.add_child(row)
+
+func _buy_stock(id: String) -> void:
+    var result: Dictionary = GameState.economy.restock(id, 5, true)
+    if not result.ok:
+        GameState.notify("Не удалось закупить товар: " + str(result.reason), 2.0)
+        return
+    GameState._sync_economy_state()
+    GameState.state["money"] = GameState.economy.money
+    GameState.save_game()
+    GameState.notify("Закуплено 5 шт. · %s · −%d ₽" % [str(GoodsCatalog.ALL[id].name), int(result.amount)], 2.0)
+    _refresh_kiosk_panel()
+
+func _sell_stock(id: String) -> void:
+    var result: Dictionary = GameState.economy.sell_to_customer(id, 1)
+    if not result.ok:
+        GameState.notify("Нет товара на складе", 1.5)
+        return
+    GameState._sync_economy_state()
+    GameState.state["money"] = GameState.economy.money
+    GameState.save_game()
+    GameState.notify("Продана 1 шт. · %s · +%d ₽" % [str(GoodsCatalog.ALL[id].name), int(result.amount)], 2.0)
+    _refresh_kiosk_panel()
 
 func _build_bus_route() -> void:
 	_bus_path = Path3D.new()
@@ -949,63 +1024,86 @@ func _on_prompt(t: String) -> void:
 \t_prompt_lbl.text = t
 
 func _build_hud() -> void:
-\tvar hud := CanvasLayer.new()
-\tadd_child(hud)
-\t_dialog_box = PanelContainer.new()
-\t_dialog_box.visible = false
-\t_dialog_box.position = Vector2(280, 180)
-\t_dialog_box.custom_minimum_size = Vector2(720, 230)
-\tvar dialog_col := VBoxContainer.new()
-\t_dialog_name = Label.new()
-\t_dialog_name.add_theme_font_size_override("font_size", 24)
-\tdialog_col.add_child(_dialog_name)
-\t_dialog_text = Label.new()
-\t_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-\t_dialog_text.custom_minimum_size = Vector2(680, 120)
-\tdialog_col.add_child(_dialog_text)
-\t_add_btn(dialog_col, "Продолжить", _close_dialog)
-\t_dialog_box.add_child(dialog_col)
-\thud.add_child(_dialog_box)
-\t_top_lbl = Label.new()
-\t_top_lbl.position = Vector2(18, 14)
-\thud.add_child(_top_lbl)
-\t_prompt_lbl = Label.new()
-\t_prompt_lbl.position = Vector2(440, 620)
-\thud.add_child(_prompt_lbl)
-\t_toast_lbl = Label.new()
-\t_toast_lbl.position = Vector2(360, 56)
-\thud.add_child(_toast_lbl)
-\tvar row := HBoxContainer.new()
-\trow.position = Vector2(720, 14)
-\thud.add_child(row)
-\t_add_btn(row, "Говорить", _interact)
-\t_add_btn(row, "Фонарик", _toggle_flashlight)
-\t_add_btn(row, "Кв.4", _tp_apt)
-\t_add_btn(row, "Ларёк", _tp_kiosk)
-\t_add_btn(row, "ТВ", _toggle_tv)
-\t_add_btn(row, "Радио", _toggle_radio)
-\t_add_btn(row, "Сохр", _do_save)
-\t_add_btn(row, "Загр", _do_load)
-\t_add_btn(row, "Админ", _toggle_admin)
+    var hud := CanvasLayer.new()
+    add_child(hud)
+    _dialog_box = PanelContainer.new()
+    _dialog_box.visible = false
+    _dialog_box.position = Vector2(280, 180)
+    _dialog_box.custom_minimum_size = Vector2(720, 230)
+    var dialog_col := VBoxContainer.new()
+    _dialog_name = Label.new()
+    _dialog_name.add_theme_font_size_override("font_size", 24)
+    dialog_col.add_child(_dialog_name)
+    _dialog_text = Label.new()
+    _dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _dialog_text.custom_minimum_size = Vector2(680, 120)
+    dialog_col.add_child(_dialog_text)
+    _add_btn(dialog_col, "Продолжить", _close_dialog)
+    _dialog_box.add_child(dialog_col)
+    hud.add_child(_dialog_box)
 
-\t_admin_box = PanelContainer.new()
-\t_admin_box.visible = false
-\t_admin_box.position = Vector2(440, 180)
-\tvar vb := VBoxContainer.new()
-\t_admin_in = LineEdit.new()
-\t_admin_in.placeholder_text = "Код (larek1992)"
-\t_admin_in.secret = true
-\tvb.add_child(_admin_in)
-\t_add_btn(vb, "Открыть админку", _unlock_admin)
-\t_admin_tools = VBoxContainer.new()
-\t_admin_tools.visible = false
-\t_add_btn(_admin_tools, "+5000 руб.", _add_5000)
-\tvb.add_child(_admin_tools)
-\t_admin_box.add_child(vb)
-\thud.add_child(_admin_box)
+    _kiosk_panel = PanelContainer.new()
+    _kiosk_panel.visible = false
+    _kiosk_panel.position = Vector2(130, 70)
+    _kiosk_panel.custom_minimum_size = Vector2(1020, 580)
+    var kiosk_col := VBoxContainer.new()
+    var kiosk_title := Label.new()
+    kiosk_title.text = "СОЮЗПЕЧАТЬ · Склад и торговля"
+    kiosk_title.add_theme_font_size_override("font_size", 24)
+    kiosk_col.add_child(kiosk_title)
+    _kiosk_money_lbl = Label.new()
+    kiosk_col.add_child(_kiosk_money_lbl)
+    var kiosk_scroll := ScrollContainer.new()
+    kiosk_scroll.custom_minimum_size = Vector2(980, 440)
+    kiosk_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _kiosk_list = VBoxContainer.new()
+    _kiosk_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    kiosk_scroll.add_child(_kiosk_list)
+    kiosk_col.add_child(kiosk_scroll)
+    _add_btn(kiosk_col, "Закрыть", _close_kiosk)
+    _kiosk_panel.add_child(kiosk_col)
+    hud.add_child(_kiosk_panel)
 
-\tGameState.toast_requested.connect(_on_toast)
-\tplayer.prompt_changed.connect(_on_prompt)
+    _top_lbl = Label.new()
+    _top_lbl.position = Vector2(18, 14)
+    hud.add_child(_top_lbl)
+    _prompt_lbl = Label.new()
+    _prompt_lbl.position = Vector2(440, 620)
+    hud.add_child(_prompt_lbl)
+    _toast_lbl = Label.new()
+    _toast_lbl.position = Vector2(360, 56)
+    hud.add_child(_toast_lbl)
+    var row := HBoxContainer.new()
+    row.position = Vector2(720, 14)
+    hud.add_child(row)
+    _add_btn(row, "Говорить", _interact)
+    _add_btn(row, "Фонарик", _toggle_flashlight)
+    _add_btn(row, "Кв.4", _tp_apt)
+    _add_btn(row, "Ларёк", _tp_kiosk)
+    _add_btn(row, "ТВ", _toggle_tv)
+    _add_btn(row, "Радио", _toggle_radio)
+    _add_btn(row, "Сохр", _do_save)
+    _add_btn(row, "Загр", _do_load)
+    _add_btn(row, "Админ", _toggle_admin)
+
+    _admin_box = PanelContainer.new()
+    _admin_box.visible = false
+    _admin_box.position = Vector2(440, 180)
+    var vb := VBoxContainer.new()
+    _admin_in = LineEdit.new()
+    _admin_in.placeholder_text = "Код (larek1992)"
+    _admin_in.secret = true
+    vb.add_child(_admin_in)
+    _add_btn(vb, "Открыть админку", _unlock_admin)
+    _admin_tools = VBoxContainer.new()
+    _admin_tools.visible = false
+    _add_btn(_admin_tools, "+5000 руб.", _add_5000)
+    vb.add_child(_admin_tools)
+    _admin_box.add_child(vb)
+    hud.add_child(_admin_box)
+
+    GameState.toast_requested.connect(_on_toast)
+    player.prompt_changed.connect(_on_prompt)
 
 func _process(delta: float) -> void:
 \t_update_bus(delta)
