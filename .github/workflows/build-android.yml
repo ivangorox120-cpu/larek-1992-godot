@@ -73,6 +73,10 @@ jobs:
       - name: Assemble Godot 4.3 Project
         run: python3 assemble_godot.py
 
+      - name: Configure Android debug keystore path
+        working-directory: project
+        run: sed -i "s|/root/.android/debug.keystore|$HOME/.android/debug.keystore|g" export_presets.cfg
+
       - name: Import Godot 4.3 Resources
         working-directory: project
         run: godot --headless --import --quit
