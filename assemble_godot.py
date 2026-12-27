@@ -199,6 +199,8 @@ var state: Dictionary = {
 
 func _ready() -> void:
 	economy.new_game()
+	inventory.add("key_apartment", 1)
+	inventory.add("key_entrance", 1)
 	_sync_economy_state()
 	clock.year = int(state["year"])
 	clock.month = int(state["month"])
@@ -499,15 +501,21 @@ func _build_world() -> void:
 \tadd_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
 \tvar apt := AssetRegistry.instantiate_model("apartment.glb", self)
 \tif apt != null:
-\t\tapt.position = Vector3(42.8, 2.6, 77.2)
+\t\tapt.position = Vector3(45.4, 2.6, 79.0)
 \tadd_child(_box(Vector3(0.68, 0.88, 0.62), Vector3(41.62, 3.04, 77.09), Color(0.94, 0.93, 0.89)))
 \tadd_child(_box(Vector3(0.64, 1.52, 0.60), Vector3(43.35, 3.36, 77.08), Color(0.91, 0.90, 0.86)))
 \tvar tv := AssetRegistry.instantiate_model("rubin.glb", self)
 \tif tv != null:
-\t\ttv.position = Vector3(44.6, 3.35, 75.1)
+\t\ttv.position = Vector3(44.63, 3.45, 75.75)
 \tvar rad := AssetRegistry.instantiate_model("radio.glb", self)
 \tif rad != null:
-\t\trad.position = Vector3(40.8, 3.45, 75.0)
+\t\trad.position = Vector3(48.55, 3.42, 76.40)
+\tvar phone := AssetRegistry.instantiate_model("phone.glb", self)
+\tif phone != null:
+\t\tphone.position = Vector3(47.95, 3.50, 82.30)
+\tvar alarm := AssetRegistry.instantiate_model("vityaz.glb", self)
+\tif alarm != null:
+\t\talarm.position = Vector3(48.10, 3.38, 76.40)
 \tadd_child(_box(Vector3(3.4, 2.7, 2.6), Vector3(0, 1.35, 0), Color(0.24, 0.38, 0.48)))
 \tvar kl := OmniLight3D.new()
 \tkl.position = Vector3(0, 2.45, 1.6)
@@ -515,9 +523,21 @@ func _build_world() -> void:
 \tkl.light_energy = 2.4
 \tkl.omni_range = 12.0
 \tadd_child(kl)
-\tvar stop := AssetRegistry.instantiate_model("busstop.glb", self)
-\tif stop != null:
-\t\tstop.position = Vector3(8.0, 0.0, 3.55)
+\tvar stop_data := [
+\t\t{"id":"kiosk","x":8.0,"z":3.55,"rot":-PI/2.0},
+\t\t{"id":"factory","x":219.0,"z":-0.85,"rot":-PI/2.0},
+\t\t{"id":"bakery_return","x":174.55,"z":29.6,"rot":PI},
+\t\t{"id":"sizo","x":55.45,"z":89.5,"rot":0.0},
+\t\t{"id":"rovd","x":-30.0,"z":66.5,"rot":PI/2.0},
+\t\t{"id":"kiosk_return","x":21.0,"z":66.5,"rot":PI/2.0},
+\t\t{"id":"lvz_return","x":68.55,"z":46.5,"rot":PI},
+\t\t{"id":"garages","x":36.0,"z":3.55,"rot":-PI/2.0}
+\t]
+\tfor stop_info in stop_data:
+\t\tvar shelter := AssetRegistry.instantiate_model("busstop.glb", self)
+\t\tif shelter != null:
+\t\t\tshelter.position = Vector3(float(stop_info.x), 0.0, float(stop_info.z))
+\t\t\tshelter.rotation.y = float(stop_info.rot)
 \t_bus = Node3D.new()
 \tAssetRegistry.instantiate_model("paz652.glb", _bus)
 \t_bus.position = Vector3(-20.0, 0.0, 8.4)
@@ -551,7 +571,14 @@ func _toggle_radio() -> void:
 \tAudioManager.set_radio(Vector3(40.8, 3.45, 75.0), bool(GameState.state["radio_on"]))
 
 func _do_save() -> void:
+\tGameState.state["player_position"] = [player.global_position.x, player.global_position.y, player.global_position.z]
 \tGameState.save_game()
+
+func _do_load() -> void:
+\tif GameState.load_game():
+\t\tvar p: Variant = GameState.state.get("player_position", [0.0, 0.3, 4.2])
+\t\tif p is Array and p.size() == 3:
+\t\t\tplayer.global_position = Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 func _toggle_admin() -> void:
 \t_admin_box.visible = not _admin_box.visible
@@ -592,6 +619,7 @@ func _build_hud() -> void:
 \t_add_btn(row, "ТВ", _toggle_tv)
 \t_add_btn(row, "Радио", _toggle_radio)
 \t_add_btn(row, "Сохр", _do_save)
+\t_add_btn(row, "Загр", _do_load)
 \t_add_btn(row, "Админ", _toggle_admin)
 
 \t_admin_box = PanelContainer.new()
@@ -725,11 +753,35 @@ func remove(id: String, quantity: int = 1) -> bool:
 
 func equip(id: String) -> bool:
 	var key := canonical(id)
-	if key.is_empty() or not has_item(key):
+	if key.is_empty():
 		return false
 	hand = key
 	changed.emit()
 	return true
+
+func try_equip(id: String) -> bool:
+	if not has_item(id):
+		return false
+	return equip(id)
+
+func set_count(id: String, quantity: int) -> bool:
+	var key := canonical(id)
+	if key.is_empty() or quantity < 0:
+		return false
+	if quantity == 0:
+		counts.erase(key)
+		if hand == key:
+			hand = ""
+	else:
+		counts[key] = quantity
+	changed.emit()
+	return true
+
+func count_all() -> int:
+	var total := 0
+	for key in counts:
+		total += int(counts[key])
+	return total
 
 func clear_hand() -> void:
 	if not hand.is_empty():
