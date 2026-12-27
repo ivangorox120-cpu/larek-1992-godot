@@ -1164,8 +1164,11 @@ func _enter_ladder() -> void:
     GameState.notify("Лестница: вверх / вниз или W / S", 2.0)
 
 func _exit_ladder_to_roof() -> void:
+    if not GameState.rope.hatch_open:
+        GameState.notify("Люк крыши закрыт", 2.0)
+        return
     if not GameState.rope.is_attached or not GameState.rope.at_top:
-        GameState.notify("Сначала поднимитесь и откройте люк", 2.0)
+        GameState.notify("Сначала поднимитесь по лестнице", 2.0)
         return
     GameState.rope.detach()
     player.global_position = Vector3(40.7,13.0,75.95)
