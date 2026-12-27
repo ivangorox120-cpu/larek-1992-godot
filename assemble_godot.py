@@ -1812,9 +1812,7 @@ func _input(event: InputEvent) -> void:
         var dev := event as InputEventScreenDrag
         if dev.index == _joy_id:
             player.touch_move = ((dev.position - _joy_orig) / 80.0).limit_length(1.0)
-        elif dev.index == _look_id:
-            player.apply_look(dev.relative * 0.0045)
-  elif dev.index == _look_id:
+      elif dev.index == _look_id:
             player.apply_look(dev.relative * 0.0045)
 ''')
 
