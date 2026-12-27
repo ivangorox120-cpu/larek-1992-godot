@@ -1162,6 +1162,7 @@ func _item_title(id: String) -> String:
     match id:
         "key_apartment": return "Ключ от квартиры"
         "key_entrance": return "Ключ от подъезда"
+        "guitar": return "Гитара"
         "cig": return "Сигареты"
         "gun": return "Пистолет"
         "phone": return "Телефон"
