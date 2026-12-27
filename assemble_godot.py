@@ -803,8 +803,6 @@ func restore(data: Dictionary) -> bool:
 		if quantity > 0:
 			next[canonical(str(id))] = quantity
 	var next_hand := canonical(str(data.get("hand", "")))
-	if not next_hand.is_empty() and int(next.get(next_hand, 0)) <= 0:
-		return false
 	counts = next
 	hand = next_hand
 	changed.emit()
@@ -1131,6 +1129,11 @@ func _initialize() -> void:
 	var snapshot: Dictionary = {"counts": {"guitar": 2}, "hand": "guitar"}
 	assert(inventory.restore(snapshot))
 	assert(inventory.count("guitar") == 2)
+	assert(inventory.equip("flashlight"))
+	assert(not inventory.try_equip("flashlight"))
+	assert(inventory.add("flashlight", 1))
+	assert(inventory.try_equip("flashlight"))
+	assert(inventory.count_all() == 3)
 
 	var economy = Economy.new()
 	economy.new_game(1992)
@@ -1154,6 +1157,8 @@ func _initialize() -> void:
 	assert(doors.submit_intercom("1992"))
 	assert(doors.try_open_entrance(false))
 	doors.close_entrance()
+	doors.tick(6.0)
+	assert(not doors.try_open_entrance(false))
 	doors.press_exit_button()
 	assert(doors.try_open_entrance(true))
 	assert(not doors.try_open_apartment(false))
