@@ -668,6 +668,7 @@ var _dialog_text: Label
 var _fridge_door_pivot: Node3D
 var _fridge_freezer_pivot: Node3D
 var _fridge_light: OmniLight3D
+var _kiosk_lamp: OmniLight3D
 var _apartment_door_actor: Variant
 var _entrance_door_actor: Variant
 var _apartment_door_pivot: Node3D
@@ -830,6 +831,27 @@ func _build_kiosk() -> void:
     _visual_box(Vector3(1.78,0.30,0.08),Vector3(0,2.9,0.7),Color(0.08,0.26,0.46),root)
     _label3d(root,"СОЮЗПЕЧАТЬ",Vector3(0,2.88,0.76),0.14,Color(0.98,0.97,0.93))
     _label3d(root,"ЛАРЁК · 24 ЧАСА",Vector3(0,3.05,1.23),0.10,Color(1.0,0.22,0.60))
+    _kiosk_lamp = OmniLight3D.new()
+    _kiosk_lamp.position = Vector3(0.0,2.30,0.45)
+    _kiosk_lamp.light_color = Color(1.0,0.78,0.52)
+    _kiosk_lamp.light_energy = 2.2
+    _kiosk_lamp.omni_range = 7.0
+    _kiosk_lamp.shadow_enabled = false
+    _kiosk_lamp.visible = false
+    root.add_child(_kiosk_lamp)
+    var kiosk_bulb := MeshInstance3D.new()
+    var bulb_mesh := SphereMesh.new()
+    bulb_mesh.radius = 0.075
+    bulb_mesh.height = 0.15
+    kiosk_bulb.mesh = bulb_mesh
+    kiosk_bulb.position = Vector3(0.0,2.36,0.45)
+    var bulb_material := StandardMaterial3D.new()
+    bulb_material.albedo_color = Color(1.0,0.83,0.55)
+    bulb_material.emission_enabled = true
+    bulb_material.emission = Color(1.0,0.63,0.26)
+    bulb_material.emission_energy_multiplier = 1.8
+    kiosk_bulb.material_override = bulb_material
+    root.add_child(kiosk_bulb)
     var radio := AssetRegistry.instantiate_model("radio.glb", root)
     if radio != null:
         radio.position = Vector3(-0.85,1.2,-0.5)
@@ -1559,6 +1581,8 @@ func _process(delta: float) -> void:
         _fridge_door_pivot.rotation.y = -GameState.fridge.door_angle
     if _fridge_freezer_pivot != null:
         _fridge_freezer_pivot.rotation.y = -GameState.fridge.freezer_angle
+    if _kiosk_lamp != null and player != null and player.camera != null:
+        _kiosk_lamp.visible = player.camera.is_position_in_frustum(_kiosk_lamp.global_position)
     if _fridge_light != null:
         _fridge_light.visible = GameState.fridge.light_on
     if _apartment_door_pivot != null:
