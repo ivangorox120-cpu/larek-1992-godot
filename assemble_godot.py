@@ -476,9 +476,11 @@ func _ready() -> void:
 	shape_node.position.y = 0.86
 	add_child(shape_node)
 	if not model_file.is_empty():
-		var visual := AssetRegistry.instantiate_model(model_file, self)
-		if visual != null:
-			visual.position = Vector3.ZERO
+		var registry: Node = get_node_or_null("/root/AssetRegistry")
+		if registry != null:
+			var visual: Variant = registry.call("instantiate_model", model_file, self)
+			if visual is Node3D:
+				visual.position = Vector3.ZERO
 func get_prompt() -> String:
 	return "" if ragdolled else "Поговорить: " + display_name
 func on_interact(_player: Node) -> void:
@@ -772,7 +774,7 @@ func _build_world() -> void:
 \tvar apt := AssetRegistry.instantiate_model("apartment.glb", self)
 \tif apt != null:
 \t\tapt.position = Vector3(45.4, 2.6, 79.0)
-\t\tvar tv := AssetRegistry.instantiate_model("rubin.glb", self)
+\tvar tv := AssetRegistry.instantiate_model("rubin.glb", self)
 \tif tv != null:
 \t\ttv.position = Vector3(44.63, 3.45, 75.75)
 \tvar rad := AssetRegistry.instantiate_model("radio.glb", self)
