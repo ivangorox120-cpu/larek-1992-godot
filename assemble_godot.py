@@ -660,6 +660,8 @@ var _bus_follow: PathFollow3D
 var _bus_speed: float = 8.0
 var _bus_wait: float = 0.0
 var _bus_stop_offsets: Array[float] = []
+var _bus_stop_pocket_offsets: Array[float] = []
+var _bus_current_pocket_offset: float = 0.0
 var _bus_next_stop: int = 0
 var _npc_actors: Array[NpcActor] = []
 var _dialog_box: PanelContainer
@@ -1343,13 +1345,36 @@ func _build_bus_route() -> void:
     var vehicle := AssetRegistry.instantiate_model("paz652.glb", _bus_follow)
     if vehicle != null:
         vehicle.position.y = 0.0
-    var stop_points := [
-        Vector2(6.8,8.4),Vector2(219.0,3.4),Vector2(169.6,30.8),Vector2(60.4,89.5),
-        Vector2(-31.2,61.6),Vector2(19.8,61.6),Vector2(63.6,46.5),Vector2(34.8,8.4)
+    var stop_data := [
+        {"pos":Vector2(6.8,8.4),"pocket":-1.85,"axis":"x"},
+        {"pos":Vector2(219.0,3.4),"pocket":-1.35,"axis":"x"},
+        {"pos":Vector2(169.6,30.8),"pocket":1.75,"axis":"z"},
+        {"pos":Vector2(60.4,89.5),"pocket":-1.75,"axis":"z"},
+        {"pos":Vector2(-31.2,61.6),"pocket":1.5,"axis":"x"},
+        {"pos":Vector2(19.8,61.6),"pocket":1.5,"axis":"x"},
+        {"pos":Vector2(63.6,46.5),"pocket":1.75,"axis":"z"},
+        {"pos":Vector2(34.8,8.4),"pocket":-1.85,"axis":"x"}
     ]
-    for p in stop_points:
-        _bus_stop_offsets.append(curve.get_closest_offset(Vector3(p.x, 0.12, p.y)))
-    _bus_stop_offsets.sort()
+    var paired_stops: Array[Dictionary] = []
+    for stop in stop_data:
+        var stop_pos: Vector2 = stop.pos
+        var route_offset: float = curve.get_closest_offset(Vector3(stop_pos.x,0.12,stop_pos.y))
+        paired_stops.append({"offset":route_offset,"pocket":float(stop.pocket),"pos":stop_pos,"axis":str(stop.axis)})
+    paired_stops.sort_custom(func(a: Dictionary, b: Dictionary): return float(a.offset) < float(b.offset))
+    for stop in paired_stops:
+        var stop_offset: float = float(stop.offset)
+        var pocket_offset: float = float(stop.pocket)
+        var stop_pos: Vector2 = stop.pos
+        var axis: String = str(stop.axis)
+        _bus_stop_offsets.append(stop_offset)
+        _bus_stop_pocket_offsets.append(pocket_offset)
+        var side: Vector3 = curve.sample_baked_with_rotation(stop_offset).basis.x.normalized()
+        var pad_pos := Vector3(stop_pos.x,0.055,stop_pos.y) + side * pocket_offset
+        var pad_size := Vector3(8.0,0.10,3.8) if axis == "x" else Vector3(3.8,0.10,8.0)
+        _visual_box(pad_size,pad_pos,Color(0.13,0.14,0.15),self)
+        var stripe_size := Vector3(7.0,0.025,0.07) if axis == "x" else Vector3(0.07,0.025,7.0)
+        var stripe_side := side * (pocket_offset + (1.55 if pocket_offset >= 0.0 else -1.55))
+        _visual_box(stripe_size,Vector3(stop_pos.x,0.115,stop_pos.y)+stripe_side,Color(0.78,0.72,0.56),self)
     for i in range(_bus_stop_offsets.size()):
         if _bus_stop_offsets[i] > _bus_follow.progress:
             _bus_next_stop = i
