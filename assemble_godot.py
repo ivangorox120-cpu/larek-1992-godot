@@ -562,4 +562,453 @@ func _input(event: InputEvent) -> void:
 \t\telif dev.index == _look_id:
 \t\t\tplayer.apply_look(dev.relative * 0.0045)
 ''')
+
+
+w("scripts/core/goods.gd", '''
+extends RefCounted
+const ALL := {
+	"gum": {"name": "Жвачка «Турбина»", "base_price": 12, "from_day": 1, "cold": false, "imported": false},
+	"paper": {"name": "Газета «Правда» / «Известия»", "base_price": 3, "from_day": 1, "cold": false, "imported": false},
+	"soda": {"name": "Лимонад «Буратинка»", "base_price": 8, "from_day": 1, "cold": true, "imported": false},
+	"choc": {"name": "Батончик «Сникерсон»", "base_price": 45, "from_day": 1, "cold": false, "imported": false},
+	"cig": {"name": "Сигареты «Космонавт»", "base_price": 14, "from_day": 1, "cold": false, "imported": false},
+	"beer": {"name": "Пиво «Заводское»", "base_price": 16, "from_day": 1, "cold": true, "imported": false},
+	"batt": {"name": "Батарейки «Энерджи»", "base_price": 28, "from_day": 1, "cold": false, "imported": false},
+	"vodka": {"name": "Спирт «Король»", "base_price": 190, "from_day": 1, "cold": false, "imported": false},
+	"tape": {"name": "Кассета «Хиты-92»", "base_price": 130, "from_day": 1, "cold": false, "imported": false},
+	"toy": {"name": "Электронная игра «Тетрис»", "base_price": 900, "from_day": 13, "cold": false, "imported": false},
+	"tushonka": {"name": "Тушёнка «Говядина»", "base_price": 42, "from_day": 1, "cold": false, "imported": false},
+	"kilka": {"name": "Килька в томате", "base_price": 9, "from_day": 1, "cold": false, "imported": false},
+	"bread": {"name": "Хлеб «Дарницкий»", "base_price": 4, "from_day": 1, "cold": false, "imported": false},
+	"mag": {"name": "Журнал «Mode International»", "base_price": 140, "from_day": 1, "cold": false, "imported": true},
+	"mag2": {"name": "Журнал «Auto Welt»", "base_price": 160, "from_day": 1, "cold": false, "imported": true}
+}
+
+static func exists(id: String) -> bool:
+	return ALL.has(id)
+
+static func get_good(id: String) -> Dictionary:
+	return ALL.get(id, {})
+''')
+
+w("scripts/core/inventory.gd", '''
+extends RefCounted
+signal changed
+
+const ALIASES := {
+	"aptkey": "key_apartment", "apartmentkey": "key_apartment",
+	"entrance_key": "key_entrance", "intercom_key": "key_entrance",
+	"cash": "money", "rubles": "money", "cigarettes": "cig",
+	"cigarette": "cig", "weapon": "gun", "gun_item": "gun",
+	"telephone": "phone", "torch": "flashlight", "book": "books",
+	"chair_item": "chair", "desk_lamp": "lamp", "tv_rubin": "tv",
+	"alarm_vityaz": "alarm"
+}
+var counts: Dictionary = {}
+var hand: String = ""
+
+static func canonical(id: String) -> String:
+	var key := id.strip_edges()
+	return str(ALIASES.get(key, key))
+
+func count(id: String) -> int:
+	return int(counts.get(canonical(id), 0))
+
+func has_item(id: String, quantity: int = 1) -> bool:
+	return quantity >= 0 and count(id) >= quantity
+
+func add(id: String, quantity: int = 1) -> bool:
+	var key := canonical(id)
+	if key.is_empty() or quantity <= 0:
+		return false
+	counts[key] = count(key) + quantity
+	changed.emit()
+	return true
+
+func remove(id: String, quantity: int = 1) -> bool:
+	var key := canonical(id)
+	if key.is_empty() or quantity <= 0 or count(key) < quantity:
+		return false
+	var left := count(key) - quantity
+	if left == 0:
+		counts.erase(key)
+		if hand == key:
+			hand = ""
+	else:
+		counts[key] = left
+	changed.emit()
+	return true
+
+func equip(id: String) -> bool:
+	var key := canonical(id)
+	if key.is_empty() or not has_item(key):
+		return false
+	hand = key
+	changed.emit()
+	return true
+
+func clear_hand() -> void:
+	if not hand.is_empty():
+		hand = ""
+		changed.emit()
+
+func capture() -> Dictionary:
+	return {"counts": counts.duplicate(true), "hand": hand}
+
+func restore(data: Dictionary) -> bool:
+	var raw: Variant = data.get("counts", {})
+	if not raw is Dictionary:
+		return false
+	var next: Dictionary = {}
+	for id in raw:
+		var quantity := int(raw[id])
+		if str(id).is_empty() or quantity < 0:
+			return false
+		if quantity > 0:
+			next[canonical(str(id))] = quantity
+	var next_hand := canonical(str(data.get("hand", "")))
+	if not next_hand.is_empty() and int(next.get(next_hand, 0)) <= 0:
+		return false
+	counts = next
+	hand = next_hand
+	changed.emit()
+	return true
+''')
+
+w("scripts/core/kiosk_economy.gd", '''
+extends RefCounted
+const Goods = preload("res://scripts/core/goods.gd")
+
+var day: int = 1
+var money: int = 5000
+var dollars: int = 0
+var debt: int = 2500
+var exchange_rate: int = 110
+var price_index: float = 1.0
+var markup: float = 0.4
+var prices: Dictionary = {}
+var station_prices: Dictionary = {}
+var stock: Dictionary = {}
+
+func new_game(seed: int = 1992) -> void:
+	day = 1
+	money = 5000
+	dollars = 0
+	debt = 2500
+	exchange_rate = 110
+	price_index = 1.0
+	markup = 0.4
+	stock.clear()
+	prices.clear()
+	station_prices.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for id in Goods.ALL:
+		var good: Dictionary = Goods.ALL[id]
+		var price := maxi(1, roundi(float(good.base_price) * price_index * rng.randf_range(0.85, 1.2)))
+		prices[id] = price
+		var station_factor := rng.randf_range(0.65, 0.8) if id in ["cig", "vodka", "beer", "tape"] else rng.randf_range(1.0, 1.1)
+		station_prices[id] = maxi(1, roundi(float(price) * station_factor))
+	add_stock("gum", 6, float(prices["gum"]))
+	add_stock("soda", 5, float(prices["soda"]))
+	add_stock("paper", 5, float(prices["paper"]))
+	add_stock("cig", 5, float(prices["cig"]))
+
+func wholesale_price(id: String, station: bool = false) -> int:
+	if not Goods.exists(id):
+		return -1
+	return int((station_prices if station else prices).get(id, -1))
+
+func retail_price(id: String) -> int:
+	var wholesale := wholesale_price(id)
+	return -1 if wholesale < 0 else maxi(1, roundi(float(wholesale) * (1.0 + markup)))
+
+func quantity(id: String) -> int:
+	return int(stock.get(id, {}).get("quantity", 0))
+
+func average_cost(id: String) -> float:
+	return float(stock.get(id, {}).get("average_cost", 0.0))
+
+func add_stock(id: String, quantity_to_add: int, unit_cost: float) -> bool:
+	if not Goods.exists(id) or quantity_to_add <= 0 or not is_finite(unit_cost) or unit_cost < 0.0:
+		return false
+	var entry: Dictionary = stock.get(id, {"quantity": 0, "average_cost": 0.0})
+	var old_qty := int(entry.quantity)
+	var total := old_qty + quantity_to_add
+	entry.average_cost = (float(entry.average_cost) * old_qty + unit_cost * quantity_to_add) / total
+	entry.quantity = total
+	stock[id] = entry
+	return true
+
+func take_stock(id: String, quantity_to_take: int) -> float:
+	if not Goods.exists(id) or quantity_to_take < 0:
+		return -1.0
+	var entry: Dictionary = stock.get(id, {"quantity": 0, "average_cost": 0.0})
+	var taken: int = mini(quantity_to_take, int(entry.quantity))
+	entry.quantity = int(entry.quantity) - taken
+	stock[id] = entry
+	return float(taken) * float(entry.average_cost)
+
+func earn(amount: int) -> bool:
+	if amount < 0 or money > 2147483647 - amount:
+		return false
+	money += amount
+	return true
+
+func spend(amount: int) -> bool:
+	if amount < 0 or money < amount:
+		return false
+	money -= amount
+	return true
+
+func sell_to_customer(id: String, quantity_to_sell: int) -> Dictionary:
+	if not Goods.exists(id):
+		return {"ok": false, "reason": "unknown_good"}
+	if quantity_to_sell <= 0:
+		return {"ok": false, "reason": "invalid_quantity"}
+	if quantity(id) < quantity_to_sell:
+		return {"ok": false, "reason": "not_enough_stock"}
+	var payout := retail_price(id) * quantity_to_sell
+	take_stock(id, quantity_to_sell)
+	earn(payout)
+	return {"ok": true, "amount": payout}
+
+func restock(id: String, quantity_to_buy: int, station: bool = false) -> Dictionary:
+	if not Goods.exists(id):
+		return {"ok": false, "reason": "unknown_good"}
+	if quantity_to_buy <= 0:
+		return {"ok": false, "reason": "invalid_quantity"}
+	var cost := wholesale_price(id, station) * quantity_to_buy
+	if not spend(cost):
+		return {"ok": false, "reason": "not_enough_money"}
+	add_stock(id, quantity_to_buy, float(wholesale_price(id, station)))
+	return {"ok": true, "amount": cost}
+
+func advance_day() -> void:
+	day += 1
+
+func capture() -> Dictionary:
+	return {
+		"day": day, "money": money, "dollars": dollars, "debt": debt,
+		"exchange_rate": exchange_rate, "price_index": price_index, "markup": markup,
+		"prices": prices.duplicate(true), "station_prices": station_prices.duplicate(true),
+		"stock": stock.duplicate(true)
+	}
+
+func restore(data: Dictionary) -> bool:
+	var next_day := int(data.get("day", 0))
+	var next_money := int(data.get("money", -1))
+	var next_prices: Variant = data.get("prices", null)
+	var next_station: Variant = data.get("station_prices", null)
+	var next_stock: Variant = data.get("stock", null)
+	if next_day < 1 or next_money < 0 or not next_prices is Dictionary or not next_station is Dictionary or not next_stock is Dictionary:
+		return false
+	for id in Goods.ALL:
+		if not next_prices.has(id) or not next_station.has(id) or int(next_prices[id]) < 1 or int(next_station[id]) < 1:
+			return false
+	for id in next_stock:
+		if not Goods.exists(str(id)) or not next_stock[id] is Dictionary:
+			return false
+		if int(next_stock[id].get("quantity", -1)) < 0:
+			return false
+		var cost := float(next_stock[id].get("average_cost", -1.0))
+		if not is_finite(cost) or cost < 0.0:
+			return false
+	day = next_day
+	money = next_money
+	dollars = maxi(0, int(data.get("dollars", 0)))
+	debt = maxi(0, int(data.get("debt", 0)))
+	exchange_rate = maxi(1, int(data.get("exchange_rate", 110)))
+	price_index = maxf(0.01, float(data.get("price_index", 1.0)))
+	markup = maxf(0.0, float(data.get("markup", 0.4)))
+	prices = next_prices.duplicate(true)
+	station_prices = next_station.duplicate(true)
+	stock = next_stock.duplicate(true)
+	return true
+''')
+
+w("scripts/core/door_rules.gd", '''
+extends RefCounted
+signal state_changed
+const INTERCOM_CODE := "1992"
+const INTERCOM_RELEASE_SECONDS := 6.0
+
+var entrance_release_timer: float = 0.0
+var exit_button_pressed: bool = false
+var entrance_door_open: bool = false
+var apartment_door_open: bool = false
+var apartment_door_locked: bool = true
+
+func tick(delta: float) -> void:
+	entrance_release_timer = maxf(0.0, entrance_release_timer - maxf(0.0, delta))
+	if entrance_release_timer <= 0.0:
+		exit_button_pressed = false
+
+func submit_intercom(code: String) -> bool:
+	if code.strip_edges() != INTERCOM_CODE:
+		return false
+	entrance_release_timer = INTERCOM_RELEASE_SECONDS
+	state_changed.emit()
+	return true
+
+func press_exit_button() -> void:
+	exit_button_pressed = true
+	entrance_release_timer = INTERCOM_RELEASE_SECONDS
+	state_changed.emit()
+
+func try_open_entrance(from_inside: bool) -> bool:
+	var permitted := exit_button_pressed if from_inside else entrance_release_timer > 0.0
+	if not permitted:
+		return false
+	entrance_door_open = true
+	state_changed.emit()
+	return true
+
+func close_entrance() -> void:
+	entrance_door_open = false
+	exit_button_pressed = false
+	state_changed.emit()
+
+func close_apartment_door(from_outside: bool) -> void:
+	apartment_door_open = false
+	if from_outside:
+		apartment_door_locked = true
+	state_changed.emit()
+
+func try_open_apartment(key_in_hand: bool) -> bool:
+	if apartment_door_locked and not key_in_hand:
+		return false
+	apartment_door_locked = false
+	apartment_door_open = true
+	state_changed.emit()
+	return true
+''')
+
+w("scripts/core/day_cycle.gd", '''
+extends RefCounted
+signal day_changed(day: int)
+signal time_changed(hour: int, minute: int)
+
+var year: int = 1992
+var month: int = 11
+var day: int = 14
+var hour: int = 8
+var minute: int = 15
+var game_minutes_per_real_second: float = 1.0
+var _minute_accumulator: float = 0.0
+
+func update(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	_minute_accumulator += delta * game_minutes_per_real_second
+	var minutes_to_advance := int(floor(_minute_accumulator))
+	if minutes_to_advance <= 0:
+		return
+	_minute_accumulator -= float(minutes_to_advance)
+	for i in range(minutes_to_advance):
+		_advance_one_minute()
+
+func _advance_one_minute() -> void:
+	minute += 1
+	if minute >= 60:
+		minute = 0
+		hour += 1
+		if hour >= 24:
+			hour = 0
+			day += 1
+			if day > _days_in_month(month, year):
+				day = 1
+				month += 1
+				if month > 12:
+					month = 1
+					year += 1
+			day_changed.emit(day)
+	time_changed.emit(hour, minute)
+
+static func _days_in_month(m: int, y: int) -> int:
+	match m:
+		4, 6, 9, 11: return 30
+		2: return 29 if (y % 400 == 0 or (y % 4 == 0 and y % 100 != 0)) else 28
+		_: return 31
+
+func format_clock() -> String:
+	return "%02d:%02d" % [hour, minute]
+
+func capture() -> Dictionary:
+	return {"year": year, "month": month, "day": day, "hour": hour, "minute": minute, "remainder": _minute_accumulator}
+
+func restore(data: Dictionary) -> bool:
+	var y := int(data.get("year", 0))
+	var m := int(data.get("month", 0))
+	var d := int(data.get("day", 0))
+	var h := int(data.get("hour", -1))
+	var n := int(data.get("minute", -1))
+	if y < 1900 or m < 1 or m > 12 or d < 1 or d > _days_in_month(m, y) or h < 0 or h > 23 or n < 0 or n > 59:
+		return false
+	year = y
+	month = m
+	day = d
+	hour = h
+	minute = n
+	_minute_accumulator = clampf(float(data.get("remainder", 0.0)), 0.0, 0.999999)
+	return true
+''')
+
+w("tests/core_smoke_test.gd", '''
+extends SceneTree
+const Inventory = preload("res://scripts/core/inventory.gd")
+const Economy = preload("res://scripts/core/kiosk_economy.gd")
+const DoorRules = preload("res://scripts/core/door_rules.gd")
+const DayCycle = preload("res://scripts/core/day_cycle.gd")
+
+func _initialize() -> void:
+	var inventory = Inventory.new()
+	assert(inventory.add("cigarettes", 3))
+	assert(inventory.count("cig") == 3)
+	assert(inventory.equip("cig"))
+	assert(inventory.remove("cig", 3))
+	assert(inventory.hand.is_empty())
+	assert(not inventory.remove("cig", 1))
+	var snapshot: Dictionary = {"counts": {"guitar": 2}, "hand": "guitar"}
+	assert(inventory.restore(snapshot))
+	assert(inventory.count("guitar") == 2)
+
+	var economy = Economy.new()
+	economy.new_game(1992)
+	assert(economy.money == 5000)
+	assert(economy.quantity("gum") == 6)
+	var before: int = economy.money
+	var sold: Dictionary = economy.sell_to_customer("gum", 1)
+	assert(sold.ok)
+	assert(economy.quantity("gum") == 5)
+	assert(economy.money > before)
+	assert(not economy.sell_to_customer("missing", 1).ok)
+	var economy_snapshot: Dictionary = economy.capture()
+	var restored = Economy.new()
+	assert(restored.restore(economy_snapshot))
+	assert(restored.money == economy.money)
+	assert(restored.quantity("gum") == 5)
+
+	var doors = DoorRules.new()
+	assert(not doors.try_open_entrance(false))
+	assert(not doors.submit_intercom("0000"))
+	assert(doors.submit_intercom("1992"))
+	assert(doors.try_open_entrance(false))
+	doors.close_entrance()
+	doors.press_exit_button()
+	assert(doors.try_open_entrance(true))
+	assert(not doors.try_open_apartment(false))
+	assert(doors.try_open_apartment(true))
+	doors.close_apartment_door(true)
+	assert(not doors.try_open_apartment(false))
+
+	var clock = DayCycle.new()
+	assert(clock.restore({"year": 1992, "month": 2, "day": 28, "hour": 23, "minute": 59}))
+	clock.update(1.0)
+	assert(clock.year == 1992 and clock.month == 2 and clock.day == 29)
+	assert(clock.hour == 0 and clock.minute == 0)
+	print("CORE_SMOKE_TEST: PASS")
+	quit(0)
+''')
+
 print("Godot 4.3 project assembled successfully!")
