@@ -1139,7 +1139,7 @@ func _refresh_inventory() -> void:
     for child in _inventory_list.get_children():
         _inventory_list.remove_child(child)
         child.queue_free()
-    var hand_id := GameState.inventory.hand
+    var hand_id: String = GameState.inventory.hand
     _inventory_hand_lbl.text = "В руках: " + (_item_title(hand_id) if not hand_id.is_empty() else "ничего")
     if GameState.inventory.counts.is_empty():
         var empty_label := Label.new()
