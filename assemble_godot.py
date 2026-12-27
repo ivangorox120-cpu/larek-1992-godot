@@ -143,10 +143,20 @@ func instantiate_model(fn: String, parent: Node = null) -> Node3D:
 \tvar ps = _sc.get(p, null)
 \tif ps is PackedScene:
 \t\tvar inst := ps.instantiate() as Node3D
-\t\tif inst != null and parent != null:
-\t\t\tparent.add_child(inst)
+\t\tif inst != null:
+\t\t\t_strip_empty_meshes(inst)
+\t\t\tif parent != null:
+\t\t\t\tparent.add_child(inst)
 \t\treturn inst
 \treturn null
+
+func _strip_empty_meshes(root: Node) -> void:
+    for child in root.get_children():
+        if child is MeshInstance3D and child.mesh == null:
+            root.remove_child(child)
+            child.free()
+        else:
+            _strip_empty_meshes(child)
 
 func load_audio(fn: String) -> AudioStream:
 \tvar p := AUDIO_DIR + (fn if fn.ends_with(".mp3") else fn + ".mp3")
@@ -968,7 +978,6 @@ func _sell_stock(id: String) -> void:
 func _build_bus_route() -> void:
     _bus_path = Path3D.new()
     var curve := Curve3D.new()
-    curve.closed = true
     curve.bake_interval = 1.0
     var route_points := [
         Vector2(56,8.4),Vector2(34.8,8.4),Vector2(6.8,8.4),Vector2(-74.0,8.4),
@@ -984,6 +993,7 @@ func _build_bus_route() -> void:
         Vector2(64.2,56.6),Vector2(63.6,53.0),Vector2(63.6,46.5),Vector2(63.6,16.0),
         Vector2(62.2,11.2),Vector2(59.5,9.0)
     ]
+    route_points.append(route_points[0])
     for p in route_points:
         curve.add_point(Vector3(p.x, 0.12, p.y))
     _bus_path.curve = curve
