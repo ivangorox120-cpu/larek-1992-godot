@@ -5,7 +5,7 @@ for d in [
     "assets/models", "assets/textures", "assets/audio", "assets/video",
     "assets/icons", "assets/fonts", "data", "scenes", "shaders", "build",
     "scripts/autoload", "scripts/player", "scripts/world/appliances",
-    "scripts/npc", "scripts/ui"
+    "scripts/npc", "scripts/ui", "scripts/core", "tests"
 ]:
     os.makedirs(os.path.join(root, d), exist_ok=True)
 
