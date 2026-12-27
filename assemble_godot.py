@@ -151,12 +151,12 @@ func instantiate_model(fn: String, parent: Node = null) -> Node3D:
 \treturn null
 
 func _strip_empty_meshes(root: Node) -> void:
-    for child in root.get_children():
-        if child is MeshInstance3D and child.mesh == null:
-            root.remove_child(child)
-            child.free()
-        else:
-            _strip_empty_meshes(child)
+\tfor child in root.get_children():
+\t\tif child is MeshInstance3D and child.mesh == null:
+\t\t\troot.remove_child(child)
+\t\t\tchild.free()
+\t\telse:
+\t\t\t_strip_empty_meshes(child)
 
 func load_audio(fn: String) -> AudioStream:
 \tvar p := AUDIO_DIR + (fn if fn.ends_with(".mp3") else fn + ".mp3")
