@@ -205,7 +205,7 @@ var economy = EconomyModel.new()
 var doors = DoorRulesModel.new()
 var clock = DayCycleModel.new()
 var fridge = FridgeModel.new()
-var rope = RopeModel.new(1.46)
+var rope = RopeModel.new(10.92)
 var state: Dictionary = {
 	"build": 248, "year": 1992, "month": 11, "day": 14, "hour": 8.25,
 	"money": 5000, "hunger": 82.0, "thirst": 80.0, "energy": 88.0,
@@ -215,6 +215,7 @@ var state: Dictionary = {
 }
 
 func _ready() -> void:
+	rope.max_height = 10.26
 	economy.new_game()
 	inventory.add("key_apartment", 1)
 	inventory.add("key_entrance", 1)
@@ -307,7 +308,8 @@ func load_game() -> bool:
 	var next_doors = DoorRulesModel.new()
 	var next_clock = DayCycleModel.new()
 	var next_fridge = FridgeModel.new()
-	var next_rope = RopeModel.new(1.46)
+	var next_rope = RopeModel.new(10.92)
+	next_rope.max_height = 10.26
 	if not next_inventory.restore(parsed.get("inventory", {})):
 		notify("Ошибка данных инвентаря", 2.0)
 		return false
