@@ -64,6 +64,12 @@ jobs:
         working-directory: project
         run: timeout 90s godot --headless --path . --script res://tests/core_smoke_test.gd
 
+      - name: Run main scene runtime smoke test
+        working-directory: project
+        run: |
+          timeout 60s godot --headless --path . --quit-after 5 2>&1 | tee /tmp/larek-runtime.log
+          if grep -Eq "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/larek-runtime.log; then exit 1; fi
+
       - name: Export Android APK
         working-directory: project
         run: |
