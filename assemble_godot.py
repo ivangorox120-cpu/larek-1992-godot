@@ -774,7 +774,7 @@ var prices: Dictionary = {}
 var station_prices: Dictionary = {}
 var stock: Dictionary = {}
 
-func new_game(seed: int = 1992) -> void:
+func new_game(seed: int = -1) -> void:
 	day = 1
 	money = 5000
 	dollars = 0
@@ -786,7 +786,10 @@ func new_game(seed: int = 1992) -> void:
 	prices.clear()
 	station_prices.clear()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	if seed < 0:
+		rng.randomize()
+	else:
+		rng.seed = seed
 	for id in Goods.ALL:
 		var good: Dictionary = Goods.ALL[id]
 		var price := maxi(1, roundi(float(good.base_price) * price_index * rng.randf_range(0.85, 1.2)))
