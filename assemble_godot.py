@@ -1168,7 +1168,7 @@ func _process(delta: float) -> void:
 \t\t\t_toast_lbl.text = ""
 \tif _environment != null:
 \t\t_environment.fog_density = 0.004 + GameState.clock.fog * 0.018
-\t    if _fridge_door_pivot != null:
+\tif _fridge_door_pivot != null:
 \t\t_fridge_door_pivot.rotation.y = -GameState.fridge.door_angle
 \tif _fridge_freezer_pivot != null:
 \t\t_fridge_freezer_pivot.rotation.y = -GameState.fridge.freezer_angle
