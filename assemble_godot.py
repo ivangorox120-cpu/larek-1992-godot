@@ -642,12 +642,13 @@ var prompt_text: String = "Открыть"
 var require_handle: bool = false
 var handle_pivot: Node3D
 var handle_local_position: Vector3 = Vector3.ZERO
+var interaction_range: float = 1.0
 
 func get_prompt() -> String:
     return prompt_text
 
 func get_interaction_range() -> float:
-    return 1.0
+    return interaction_range
 
 func is_handle_hit(world_point: Vector3) -> bool:
     if not require_handle:
