@@ -447,10 +447,111 @@ func interact() -> void:
 \t\t_target.on_interact(self)
 ''')
 
+w("scripts/npc/npc_actor.gd", '''
+extends CharacterBody3D
+class_name NpcActor
+signal spoken(npc_name: String, dialogue_id: String, line: String)
+var npc_id: String = ""
+var display_name: String = "Прохожий"
+var dialogue_id: String = ""
+var model_file: String = ""
+var waypoints: Array[Vector3] = []
+var waypoint_index: int = 0
+var move_speed: float = 1.25
+var talk_remaining: float = 0.0
+var ragdolled: bool = false
+var hit_force: float = 0.0
+func configure(id: String, title: String, dialog: String, model: String, route: Array[Vector3] = []) -> void:
+	npc_id = id
+	display_name = title
+	dialogue_id = dialog
+	model_file = model
+	waypoints = route.duplicate()
+func _ready() -> void:
+	var shape_node := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.27
+	capsule.height = 1.72
+	shape_node.shape = capsule
+	shape_node.position.y = 0.86
+	add_child(shape_node)
+	if not model_file.is_empty():
+		var visual := AssetRegistry.instantiate_model(model_file, self)
+		if visual != null:
+			visual.position = Vector3.ZERO
+func get_prompt() -> String:
+	return "" if ragdolled else "Поговорить: " + display_name
+func on_interact(_player: Node) -> void:
+	if ragdolled:
+		return
+	talk_remaining = 4.0
+	spoken.emit(display_name, dialogue_id, _dialogue_line())
+func _dialogue_line() -> String:
+	match npc_id.to_lower():
+		"marat":
+			return "Ты с ларька дяди Толи? Смотри, что есть. Деньги вперёд, вопросов не задавать. В девять меня тут уже нет."
+		"mihalych":
+			return "Здорово. Давно в наших краях? Смотри под ноги — зимой скользко."
+		"nyura":
+			return "Ох, молодёжь... На улице мороз, а вы всё ходите."
+		"olya":
+			return "Здравствуй. Что хотел?"
+		"serega":
+			return "Привет, сосед. Как дела?"
+		_:
+			return "Здорово, коммерсант. Чего хотел?"
+func apply_hit(force: Vector3) -> bool:
+	hit_force = force.length()
+	if hit_force < 8.0 or ragdolled:
+		return false
+	ragdolled = true
+	talk_remaining = 0.0
+	velocity = force
+	return true
+func revive() -> void:
+	ragdolled = false
+	velocity = Vector3.ZERO
+	waypoint_index = 0
+func _physics_process(delta: float) -> void:
+	if ragdolled:
+		velocity.y -= 14.5 * delta
+		move_and_slide()
+		return
+	if talk_remaining > 0.0:
+		talk_remaining = maxf(0.0, talk_remaining - delta)
+		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+		move_and_slide()
+		return
+	if waypoints.size() < 2:
+		return
+	var target := waypoints[waypoint_index]
+	var offset := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
+	if offset.length() < 0.35:
+		waypoint_index = (waypoint_index + 1) % waypoints.size()
+		return
+	var direction := offset.normalized()
+	velocity.x = direction.x * move_speed
+	velocity.z = direction.z * move_speed
+	velocity.y = -0.5
+	look_at(global_position + direction, Vector3.UP)
+	move_and_slide()
+''')
+
 w("scripts/main.gd", '''
 extends Node3D
 var player: PlayerController
 var _bus: Node3D
+var _bus_path: Path3D
+var _bus_follow: PathFollow3D
+var _bus_speed: float = 8.0
+var _bus_wait: float = 0.0
+var _bus_stop_offsets: Array[float] = []
+var _bus_next_stop: int = 0
+var _npc_actors: Array[NpcActor] = []
+var _dialog_box: PanelContainer
+var _dialog_name: Label
+var _dialog_text: Label
 var _bus_t: float = 0.0
 var _joy_id: int = -1
 var _joy_orig: Vector2 = Vector2.ZERO
@@ -548,21 +649,125 @@ func _build_world() -> void:
 \t\tif shelter != null:
 \t\t\tshelter.position = Vector3(float(stop_info.x), 0.0, float(stop_info.z))
 \t\t\tshelter.rotation.y = float(stop_info.rot)
-\t_bus = Node3D.new()
-\tAssetRegistry.instantiate_model("paz652.glb", _bus)
-\t_bus.position = Vector3(-20.0, 0.0, 8.4)
-\tadd_child(_bus)
-\tvar npc_models := ["npc_x_man_w1.glb", "npc_x_woman_w1.glb", "npc_x_gop_w1.glb", "npc_x_grandma_w1.glb", "npc_x_marat.glb", "npc_x_zina.glb"]
-\tfor i in range(npc_models.size()):
-\t\tvar n := AssetRegistry.instantiate_model(npc_models[i], self)
-\t\tif n != null:
-\t\t\tn.position = Vector3(-6.0 + float(i) * 3.5, 0.0, 5.2)
+\t_build_bus_route()
+\t_spawn_npcs()
+
+func _spawn_npcs() -> void:
+	var roster := [
+		{"id":"Anna","name":"Анна","dialog":"dialog_Anna","model":"npc_x_woman_w1.glb","x":8.0,"z":12.0,"route":[Vector3(8,0,12),Vector3(12,0,8.4)]},
+		{"id":"Galina","name":"Галина","dialog":"dialog_Galina","model":"npc_x_woman_w2.glb","x":203.0,"z":-28.6},
+		{"id":"Elena","name":"Елена","dialog":"dialog_Elena","model":"npc_x_woman_w3.glb","x":159.8,"z":29.8},
+		{"id":"Irina","name":"Ирина","dialog":"dialog_Irina","model":"npc_x_girl_w1.glb","x":21.0,"z":64.0},
+		{"id":"lvz_petrovich","name":"Петрович","dialog":"factory_lvz","model":"npc_x_man_w1.glb","x":63.6,"z":46.5},
+		{"id":"fw_meat_1","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"steelworker.glb","x":219.0,"z":3.4},
+		{"id":"fw_meat_2","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w2.glb","x":214.0,"z":5.0},
+		{"id":"fw_meat_3","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w3.glb","x":224.0,"z":4.0},
+		{"id":"fw_meat_4","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w1.glb","x":226.0,"z":-2.0},
+		{"id":"fw_bread_1","name":"Рабочий хлебозавода","dialog":"factory_bread","model":"npc_x_man_w2.glb","x":169.6,"z":30.8},
+		{"id":"fw_bread_2","name":"Рабочий хлебозавода","dialog":"factory_bread","model":"npc_x_man_w3.glb","x":175.0,"z":35.0},
+		{"id":"fw_lvz_1","name":"Рабочий ЛВЗ","dialog":"factory_lvz","model":"npc_x_man_w1.glb","x":63.6,"z":50.0},
+		{"id":"fw_lvz_2","name":"Рабочий ЛВЗ","dialog":"factory_lvz","model":"npc_x_man_w2.glb","x":68.5,"z":46.5},
+		{"id":"mihalych","name":"Михалыч","dialog":"reg_mihalych","model":"npc_x_grandpa_w1.glb","x":36.0,"z":8.0},
+		{"id":"olya","name":"Оля","dialog":"reg_olya","model":"npc_x_woman_w1.glb","x":10.0,"z":14.0},
+		{"id":"serega","name":"Серёга","dialog":"reg_serega","model":"npc_x_man_w2.glb","x":4.0,"z":14.0},
+		{"id":"nyura","name":"Нюра","dialog":"reg_nyura","model":"npc_x_grandma_w1.glb","x":12.0,"z":10.0,"route":[Vector3(12,0,10),Vector3(4,0,14)]},
+		{"id":"marat","name":"Марат","dialog":"dialog_marat","model":"npc_x_marat.glb","x":36.0,"z":4.0}
+	]
+	for info in roster:
+		var actor := NpcActor.new()
+		var route: Array[Vector3] = []
+		for p in info.get("route", []):
+			route.append(p)
+		actor.configure(str(info.id), str(info.name), str(info.dialog), str(info.model), route)
+		actor.position = Vector3(float(info.x), 0.0, float(info.z))
+		actor.spoken.connect(_on_npc_spoken)
+		add_child(actor)
+		_npc_actors.append(actor)
+
+func _on_npc_spoken(npc_name: String, dialogue_id: String, line: String) -> void:
+	_dialog_name.text = npc_name + " · " + dialogue_id
+	_dialog_text.text = "«" + line + "»"
+	_dialog_box.visible = true
+
+func _close_dialog() -> void:
+	_dialog_box.visible = false
+
+func _build_bus_route() -> void:
+	_bus_path = Path3D.new()
+	var curve := Curve3D.new()
+	curve.closed = true
+	curve.bake_interval = 1.0
+	var route_points := [
+		Vector2(56,8.4),Vector2(34.8,8.4),Vector2(6.8,8.4),Vector2(-74.0,8.4),
+		Vector2(-81.0,8.9),Vector2(-84.4,11.2),Vector2(-85.6,15.0),Vector2(-85.6,46.8),
+		Vector2(-85.6,56.0),Vector2(-84.2,59.8),Vector2(-80.5,61.6),Vector2(-31.2,61.6),
+		Vector2(19.8,61.6),Vector2(40.8,61.6),Vector2(55.0,61.6),Vector2(58.6,63.0),
+		Vector2(60.4,66.5),Vector2(60.4,93.8),Vector2(60.4,96.0),Vector2(61.8,99.0),
+		Vector2(65.5,99.6),Vector2(164.0,99.6),Vector2(168.2,98.2),Vector2(169.6,94.5),
+		Vector2(169.6,30.8),Vector2(169.6,11.5),Vector2(171.0,8.4),Vector2(174.5,7.0),
+		Vector2(236.0,7.0),Vector2(240.5,5.2),Vector2(236.0,3.4),Vector2(219.0,3.4),
+		Vector2(175.0,3.4),Vector2(170.6,4.8),Vector2(167.6,7.5),Vector2(166.4,11.5),
+		Vector2(166.4,55.0),Vector2(165.2,57.6),Vector2(162.0,58.4),Vector2(66.0,58.4),
+		Vector2(64.2,56.6),Vector2(63.6,53.0),Vector2(63.6,46.5),Vector2(63.6,16.0),
+		Vector2(62.2,11.2),Vector2(59.5,9.0)
+	]
+	for p in route_points:
+		curve.add_point(Vector3(p.x, 0.12, p.y))
+	_bus_path.curve = curve
+	add_child(_bus_path)
+	_bus_follow = PathFollow3D.new()
+	_bus_follow.loop = true
+	_bus_follow.rotation_mode = PathFollow3D.ROTATION_Y
+	_bus_follow.progress = 120.0
+	_bus_path.add_child(_bus_follow)
+	_bus = _bus_follow
+	var vehicle := AssetRegistry.instantiate_model("paz652.glb", _bus_follow)
+	if vehicle != null:
+		vehicle.position.y = 0.0
+	var stop_points := [
+		Vector2(6.8,8.4),Vector2(219.0,3.4),Vector2(169.6,30.8),Vector2(60.4,89.5),
+		Vector2(-31.2,61.6),Vector2(19.8,61.6),Vector2(63.6,46.5),Vector2(34.8,8.4)
+	]
+	for p in stop_points:
+		_bus_stop_offsets.append(curve.get_closest_offset(Vector3(p.x, 0.12, p.y)))
+	_bus_stop_offsets.sort()
+	for i in range(_bus_stop_offsets.size()):
+		if _bus_stop_offsets[i] > _bus_follow.progress:
+			_bus_next_stop = i
+			break
+
+func _update_bus(delta: float) -> void:
+	if _bus_follow == null or _bus_path == null:
+		return
+	if _bus_wait > 0.0:
+		_bus_wait = maxf(0.0, _bus_wait - delta)
+		return
+	var length := _bus_path.curve.get_baked_length()
+	if length <= 0.0:
+		return
+	var target := _bus_stop_offsets[_bus_next_stop]
+	var distance_to_stop := fposmod(target - _bus_follow.progress, length)
+	if distance_to_stop <= _bus_speed * delta + 0.35:
+		_bus_follow.progress = target
+		_bus_wait = 8.0
+		_bus_next_stop = (_bus_next_stop + 1) % _bus_stop_offsets.size()
+	else:
+		_bus_follow.progress = fposmod(_bus_follow.progress + _bus_speed * delta, length)
 
 func _add_btn(parent: Node, label_txt: String, cb: Callable) -> void:
 \tvar b := Button.new()
 \tb.text = label_txt
 \tb.pressed.connect(cb)
 \tparent.add_child(b)
+
+func _interact() -> void:
+\tif player != null:
+\t\tplayer.interact()
+
+func _toggle_flashlight() -> void:
+\tif player != null:
+\t\tplayer.flashlight.visible = not player.flashlight.visible
+\t\tGameState.notify("Фонарик " + ("включён" if player.flashlight.visible else "выключен"), 1.5)
 
 func _tp_apt() -> void:
 \tplayer.global_position = Vector3(41.8, 2.7, 76.2)
@@ -612,6 +817,21 @@ func _on_prompt(t: String) -> void:
 func _build_hud() -> void:
 \tvar hud := CanvasLayer.new()
 \tadd_child(hud)
+\t_dialog_box = PanelContainer.new()
+\t_dialog_box.visible = false
+\t_dialog_box.position = Vector2(280, 180)
+\t_dialog_box.custom_minimum_size = Vector2(720, 230)
+\tvar dialog_col := VBoxContainer.new()
+\t_dialog_name = Label.new()
+\t_dialog_name.add_theme_font_size_override("font_size", 24)
+\tdialog_col.add_child(_dialog_name)
+\t_dialog_text = Label.new()
+\t_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+\t_dialog_text.custom_minimum_size = Vector2(680, 120)
+\tdialog_col.add_child(_dialog_text)
+\t_add_btn(dialog_col, "Продолжить", _close_dialog)
+\t_dialog_box.add_child(dialog_col)
+\thud.add_child(_dialog_box)
 \t_top_lbl = Label.new()
 \t_top_lbl.position = Vector2(18, 14)
 \thud.add_child(_top_lbl)
@@ -624,6 +844,8 @@ func _build_hud() -> void:
 \tvar row := HBoxContainer.new()
 \trow.position = Vector2(720, 14)
 \thud.add_child(row)
+\t_add_btn(row, "Говорить", _interact)
+\t_add_btn(row, "Фонарик", _toggle_flashlight)
 \t_add_btn(row, "Кв.4", _tp_apt)
 \t_add_btn(row, "Ларёк", _tp_kiosk)
 \t_add_btn(row, "ТВ", _toggle_tv)
@@ -652,9 +874,7 @@ func _build_hud() -> void:
 \tplayer.prompt_changed.connect(_on_prompt)
 
 func _process(delta: float) -> void:
-\t_bus_t += delta
-\tif _bus != null:
-\t\t_bus.position.x = -60.0 + fmod(_bus_t * 8.0, 160.0)
+\t_update_bus(delta)
 \tif _toast_t > 0.0:
 \t\t_toast_t -= delta
 \t\tif _toast_t <= 0.0:
@@ -664,7 +884,9 @@ func _process(delta: float) -> void:
 \t_top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
 
 func _input(event: InputEvent) -> void:
-\tif event is InputEventScreenTouch:
+\tif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+\t\t_interact()
+\telif event is InputEventScreenTouch:
 \t\tvar ev := event as InputEventScreenTouch
 \t\tvar hw := get_viewport().get_visible_rect().size.x * 0.5
 \t\tif ev.pressed:
