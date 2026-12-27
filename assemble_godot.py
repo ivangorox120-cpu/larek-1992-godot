@@ -1180,8 +1180,8 @@ func _exit_ladder_to_roof() -> void:
     if not GameState.rope.hatch_open:
         GameState.notify("Люк крыши закрыт", 2.0)
         return
-    if not GameState.rope.is_attached or not GameState.rope.at_top:
-        GameState.notify("Сначала поднимитесь по лестнице", 2.0)
+    if not GameState.rope.is_attached or GameState.rope.height < GameState.rope.max_height - 0.01:
+        GameState.notify("Сначала поднимитесь по лестнице до конца", 2.0)
         return
     GameState.rope.detach()
     player.global_position = Vector3(40.7,13.0,75.95)
