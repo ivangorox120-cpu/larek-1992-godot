@@ -680,15 +680,13 @@ func _visual_box(sz: Vector3, pos: Vector3, col: Color, parent: Node3D = null) -
     return mesh_instance
 
 func _label3d(parent: Node3D, value: String, pos: Vector3, size: float = 0.12, color: Color = Color.WHITE) -> void:
-    var label := Label3D.new()
-    label.text = value
-    label.position = pos
-    label.font_size = 48
-    label.pixel_size = size / 48.0
-    label.modulate = color
-    label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-    label.no_depth_test = false
-    parent.add_child(label)
+    var plaque := MeshInstance3D.new()
+    var plaque_mesh := BoxMesh.new()
+    plaque_mesh.size = Vector3(maxf(0.18, float(value.length()) * size * 0.58), size * 0.46, 0.025)
+    plaque.mesh = plaque_mesh
+    plaque.position = pos
+    plaque.material_override = AssetRegistry.make_mat(color)
+    parent.add_child(plaque)
 
 func _build_city_roads() -> void:
     var snow_color := Color(0.79, 0.84, 0.88)
