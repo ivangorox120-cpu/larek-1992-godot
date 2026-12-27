@@ -865,7 +865,7 @@ func _toggle_fridge() -> void:
 func _build_doors() -> void:
     _apartment_door_actor = load("res://scripts/world/door_actor.gd").new()
     _apartment_door_actor.position = Vector3(41.22,2.6,81.92)
-    _apartment_door_actor.prompt_text = "Открыть дверь квартиры"
+    _apartment_door_actor.prompt_text = "Закрыть дверь квартиры" if GameState.doors.apartment_door_open else "Открыть дверь квартиры"
     _apartment_door_pivot = Node3D.new()
     _apartment_door_pivot.position = Vector3(-0.45,0.0,0.0)
     _apartment_door_actor.add_child(_apartment_door_pivot)
@@ -882,7 +882,7 @@ func _build_doors() -> void:
 
     _entrance_door_actor = load("res://scripts/world/door_actor.gd").new()
     _entrance_door_actor.position = Vector3(36.825,0.0,74.1)
-    _entrance_door_actor.prompt_text = "Домофон разблокирует вход"
+    _entrance_door_actor.prompt_text = "Закрыть дверь подъезда" if GameState.doors.entrance_door_open else "Домофон разблокирует вход"
     _entrance_door_pivot = Node3D.new()
     _entrance_door_pivot.position = Vector3(-0.45,0.0,0.0)
     _entrance_door_actor.add_child(_entrance_door_pivot)
