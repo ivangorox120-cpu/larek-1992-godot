@@ -580,6 +580,16 @@ func on_interact(_player: Node) -> void:
     requested.emit()
 ''')
 
+w("scripts/world/door_actor.gd", '''
+extends StaticBody3D
+signal requested
+var prompt_text: String = "Открыть"
+func get_prompt() -> String:
+    return prompt_text
+func on_interact(_player: Node) -> void:
+    requested.emit()
+''')
+
 w("scripts/main.gd", '''
 extends Node3D
 const GoodsCatalog = preload("res://scripts/core/goods.gd")
@@ -598,6 +608,12 @@ var _dialog_text: Label
 var _fridge_door_pivot: Node3D
 var _fridge_freezer_pivot: Node3D
 var _fridge_light: OmniLight3D
+var _apartment_door_actor: Variant
+var _entrance_door_actor: Variant
+var _apartment_door_pivot: Node3D
+var _entrance_door_pivot: Node3D
+var _intercom_panel: PanelContainer
+var _intercom_input: LineEdit
 var _kiosk_panel: PanelContainer
 var _kiosk_list: VBoxContainer
 var _kiosk_money_lbl: Label
@@ -846,11 +862,109 @@ func _toggle_fridge() -> void:
     var opened: bool = GameState.fridge.toggle_door()
     GameState.notify("Холодильник ЗИЛ: " + ("открыт" if opened else "закрыт") + " · %.1f °C" % GameState.fridge.chamber_temp, 2.0)
 
+func _build_doors() -> void:
+    _apartment_door_actor = load("res://scripts/world/door_actor.gd").new()
+    _apartment_door_actor.position = Vector3(41.22,2.6,81.92)
+    _apartment_door_actor.prompt_text = "Открыть дверь квартиры"
+    _apartment_door_pivot = Node3D.new()
+    _apartment_door_pivot.position = Vector3(-0.45,0.0,0.0)
+    _apartment_door_actor.add_child(_apartment_door_pivot)
+    _visual_box(Vector3(0.9,2.1,0.075),Vector3(0.45,1.05,0),Color(0.36,0.23,0.15),_apartment_door_pivot)
+    _visual_box(Vector3(0.055,0.65,0.035),Vector3(0.78,1.05,0.06),Color(0.72,0.62,0.36),_apartment_door_pivot)
+    var apartment_collision := CollisionShape3D.new()
+    var apartment_shape := BoxShape3D.new()
+    apartment_shape.size = Vector3(0.9,2.1,0.12)
+    apartment_collision.shape = apartment_shape
+    apartment_collision.position = Vector3(0.45,1.05,0)
+    _apartment_door_pivot.add_child(apartment_collision)
+    _apartment_door_actor.requested.connect(_toggle_apartment_door)
+    add_child(_apartment_door_actor)
+
+    _entrance_door_actor = load("res://scripts/world/door_actor.gd").new()
+    _entrance_door_actor.position = Vector3(36.825,0.0,74.1)
+    _entrance_door_actor.prompt_text = "Домофон разблокирует вход"
+    _entrance_door_pivot = Node3D.new()
+    _entrance_door_pivot.position = Vector3(-0.45,0.0,0.0)
+    _entrance_door_actor.add_child(_entrance_door_pivot)
+    _visual_box(Vector3(0.9,2.1,0.075),Vector3(0.45,1.05,0),Color(0.35,0.38,0.39),_entrance_door_pivot)
+    _visual_box(Vector3(0.055,0.65,0.035),Vector3(0.78,1.05,0.06),Color(0.72,0.62,0.36),_entrance_door_pivot)
+    var entrance_collision := CollisionShape3D.new()
+    var entrance_shape := BoxShape3D.new()
+    entrance_shape.size = Vector3(0.9,2.1,0.12)
+    entrance_collision.shape = entrance_shape
+    entrance_collision.position = Vector3(0.45,1.05,0)
+    _entrance_door_pivot.add_child(entrance_collision)
+    _entrance_door_actor.requested.connect(_toggle_entrance_door)
+    add_child(_entrance_door_actor)
+
+    var intercom: Variant = load("res://scripts/world/door_actor.gd").new()
+    intercom.position = Vector3(38.1,1.5,73.92)
+    intercom.prompt_text = "Домофон · ввести код"
+    var intercom_shape := CollisionShape3D.new()
+    var intercom_box := BoxShape3D.new()
+    intercom_box.size = Vector3(0.26,0.38,0.12)
+    intercom_shape.shape = intercom_box
+    intercom.add_child(intercom_shape)
+    intercom.requested.connect(_open_intercom)
+    add_child(intercom)
+
+    var exit_button: Variant = load("res://scripts/world/door_actor.gd").new()
+    exit_button.position = Vector3(35.9,1.2,73.92)
+    exit_button.prompt_text = "Нажать кнопку выхода"
+    var exit_shape := CollisionShape3D.new()
+    var exit_box := BoxShape3D.new()
+    exit_box.size = Vector3(0.22,0.22,0.12)
+    exit_shape.shape = exit_box
+    exit_button.add_child(exit_shape)
+    exit_button.requested.connect(_press_exit_button)
+    add_child(exit_button)
+
+func _toggle_apartment_door() -> void:
+    if GameState.doors.apartment_door_open:
+        GameState.doors.close_apartment_door(false)
+        _apartment_door_actor.prompt_text = "Открыть дверь квартиры"
+        return
+    if GameState.doors.try_open_apartment(GameState.inventory.has_item("key_apartment")):
+        _apartment_door_actor.prompt_text = "Закрыть дверь квартиры"
+    else:
+        GameState.notify("Нужен ключ от квартиры", 2.0)
+
+func _toggle_entrance_door() -> void:
+    if GameState.doors.entrance_door_open:
+        GameState.doors.close_entrance()
+        _entrance_door_actor.prompt_text = "Открыть дверь подъезда"
+        return
+    if GameState.doors.try_open_entrance(false):
+        _entrance_door_actor.prompt_text = "Закрыть дверь подъезда"
+    else:
+        GameState.notify("Сначала наберите код 1992 на домофоне", 2.0)
+
+func _open_intercom() -> void:
+    _intercom_panel.visible = true
+    _intercom_input.grab_focus()
+
+func _submit_intercom() -> void:
+    if GameState.doors.submit_intercom(_intercom_input.text):
+        if GameState.doors.try_open_entrance(false):
+            _entrance_door_actor.prompt_text = "Закрыть дверь подъезда"
+            GameState.notify("Домофон: доступ разрешён", 2.0)
+            _intercom_panel.visible = false
+            _intercom_input.clear()
+    else:
+        GameState.notify("Неверный код домофона", 2.0)
+
+func _press_exit_button() -> void:
+    GameState.doors.press_exit_button()
+    if GameState.doors.try_open_entrance(true):
+        _entrance_door_actor.prompt_text = "Закрыть дверь подъезда"
+        GameState.notify("Кнопка выхода нажата", 1.5)
+
 func _build_world() -> void:
     add_child(_box(Vector3(1000, 1, 720), Vector3(0, -0.5, 0), Color(0.76, 0.78, 0.81)))
     _build_city_roads()
     _build_kiosk()
     _build_entrance()
+    _build_doors()
     _build_apartment_interior()
     _build_fridge()
     add_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
@@ -1149,6 +1263,25 @@ func _build_hud() -> void:
     _kiosk_panel.add_child(kiosk_col)
     hud.add_child(_kiosk_panel)
 
+    _intercom_panel = PanelContainer.new()
+    _intercom_panel.visible = false
+    _intercom_panel.position = Vector2(430, 230)
+    _intercom_panel.custom_minimum_size = Vector2(420, 190)
+    var intercom_col := VBoxContainer.new()
+    var intercom_title := Label.new()
+    intercom_title.text = "ДОМОФОН · ВВЕДИТЕ КОД"
+    intercom_title.add_theme_font_size_override("font_size", 22)
+    intercom_col.add_child(intercom_title)
+    _intercom_input = LineEdit.new()
+    _intercom_input.placeholder_text = "Код подъезда"
+    _intercom_input.max_length = 8
+    _intercom_input.text_submitted.connect(func(_value: String): _submit_intercom())
+    intercom_col.add_child(_intercom_input)
+    _add_btn(intercom_col, "Позвонить", _submit_intercom)
+    _add_btn(intercom_col, "Отмена", func(): _intercom_panel.visible = false)
+    _intercom_panel.add_child(intercom_col)
+    hud.add_child(_intercom_panel)
+
     _top_lbl = Label.new()
     _top_lbl.position = Vector2(18, 14)
     hud.add_child(_top_lbl)
@@ -1204,6 +1337,10 @@ func _process(delta: float) -> void:
         _fridge_freezer_pivot.rotation.y = -GameState.fridge.freezer_angle
     if _fridge_light != null:
         _fridge_light.visible = GameState.fridge.light_on
+        if _apartment_door_pivot != null:
+        _apartment_door_pivot.rotation.y = -1.35 if GameState.doors.apartment_door_open else 0.0
+    if _entrance_door_pivot != null:
+        _entrance_door_pivot.rotation.y = -1.35 if GameState.doors.entrance_door_open else 0.0
     _top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
 
 func _input(event: InputEvent) -> void:
