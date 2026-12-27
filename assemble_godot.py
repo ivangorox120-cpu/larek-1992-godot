@@ -405,15 +405,19 @@ var pitch: float = 0.0
 var touch_move: Vector2 = Vector2.ZERO
 var _target: Node = null
 var _step_acc: float = 0.0
+var _body_col: CollisionShape3D
+var _capsule: CapsuleShape3D
+var crouched: bool = false
+var sprint_enabled: bool = false
 
 func _ready() -> void:
-\tvar col := CollisionShape3D.new()
-\tvar cap := CapsuleShape3D.new()
-\tcap.radius = 0.28
-\tcap.height = 1.72
-\tcol.shape = cap
-\tcol.position = Vector3(0, 0.86, 0)
-\tadd_child(col)
+\t_body_col = CollisionShape3D.new()
+\t_capsule = CapsuleShape3D.new()
+\t_capsule.radius = 0.28
+\t_capsule.height = 1.72
+\t_body_col.shape = _capsule
+\t_body_col.position = Vector3(0, 0.86, 0)
+\tadd_child(_body_col)
 \thead = Node3D.new()
 \thead.position = Vector3(0, 1.62, 0)
 \tadd_child(head)
@@ -441,14 +445,21 @@ func apply_look(d: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 \tif not is_on_floor():
 \t\tvelocity.y -= 14.5 * delta
+\tif Input.is_key_pressed(KEY_SPACE) and is_on_floor():
+\t\tvelocity.y = 4.6
 \tvar mv := touch_move
 \tif Input.is_key_pressed(KEY_W): mv.y -= 1.0
 \tif Input.is_key_pressed(KEY_S): mv.y += 1.0
 \tif Input.is_key_pressed(KEY_A): mv.x -= 1.0
 \tif Input.is_key_pressed(KEY_D): mv.x += 1.0
 \tvar dir := (transform.basis * Vector3(mv.x, 0, mv.y)).normalized()
-\tvelocity.x = dir.x * 3.8
-\tvelocity.z = dir.z * 3.8
+\tvar speed := 3.8
+\tif sprint_enabled or Input.is_key_pressed(KEY_SHIFT):
+\t\tspeed = 6.0
+\tif crouched:
+\t\tspeed = 2.1
+\tvelocity.x = dir.x * speed
+\tvelocity.z = dir.z * speed
 \tmove_and_slide()
 \tif is_on_floor() and Vector2(velocity.x, velocity.z).length() > 0.5:
 \t\t_step_acc += Vector2(velocity.x, velocity.z).length() * delta
@@ -463,6 +474,25 @@ func _physics_process(delta: float) -> void:
 \t\t\tprompt_changed.emit(str(c.get_prompt()))
 \t\t\treturn
 \tprompt_changed.emit("")
+
+func toggle_sprint() -> void:
+\tsprint_enabled = not sprint_enabled
+
+func toggle_crouch() -> void:
+\tcrouched = not crouched
+\t_capsule.height = 1.15 if crouched else 1.72
+\t_body_col.position.y = _capsule.height * 0.5
+\thead.position.y = 1.08 if crouched else 1.62
+
+func jump() -> void:
+\tif is_on_floor():
+\t\tvelocity.y = 4.6
+
+func _input(event: InputEvent) -> void:
+\tif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_C:
+\t\ttoggle_crouch()
+\telif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F:
+\t\tflashlight.visible = not flashlight.visible
 
 func interact() -> void:
 \tif _target != null and _target.has_method("on_interact"):
