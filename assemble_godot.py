@@ -733,6 +733,15 @@ func _build_kiosk() -> void:
     var radio := AssetRegistry.instantiate_model("radio.glb", root)
     if radio != null:
         radio.position = Vector3(-0.85,1.2,-0.5)
+    var counter_actor: StaticBody3D = load("res://scripts/world/kiosk_actor.gd").new()
+    counter_actor.position = Vector3(0.0,1.05,1.05)
+    var counter_shape := CollisionShape3D.new()
+    var counter_box := BoxShape3D.new()
+    counter_box.size = Vector3(2.9,0.12,0.52)
+    counter_shape.shape = counter_box
+    counter_actor.add_child(counter_shape)
+    counter_actor.requested.connect(_open_kiosk)
+    root.add_child(counter_actor)
 func _build_entrance() -> void:
     var panel := Color(0.49,0.51,0.52)
     var steel := Color(0.55,0.58,0.59)
@@ -772,7 +781,7 @@ func _build_apartment_interior() -> void:
         old_chair.position = Vector3(48.2,2.6,80.8)
 
 func _build_fridge() -> void:
-    var actor := load("res://scripts/world/fridge_actor.gd").new()
+    var actor: StaticBody3D = load("res://scripts/world/fridge_actor.gd").new()
     actor.position = Vector3(42.1, 2.6, 76.2)
     var collider := CollisionShape3D.new()
     var collider_shape := BoxShape3D.new()
