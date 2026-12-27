@@ -645,7 +645,6 @@ func _build_city_roads() -> void:
 	var roof := Color(0.27,0.28,0.30)
 	_visual_box(Vector3(7.8,12.5,16.8),Vector3(30.9,6.25,75.6),brick)
 	_visual_box(Vector3(7.4,12.5,16.8),Vector3(53.3,6.25,75.6),brick)
-	_visual_box(Vector3(8.4,12.5,9.6),Vector3(45.4,6.25,78.9),brick)
 	_visual_box(Vector3(13,0.14,10),Vector3(42,12.82,79),roof)
 	_visual_box(Vector3(13.1,0.06,10.1),Vector3(42,12.92,79),snow_color)
 	for i in range(10):
@@ -751,9 +750,7 @@ func _build_world() -> void:
 \tvar apt := AssetRegistry.instantiate_model("apartment.glb", self)
 \tif apt != null:
 \t\tapt.position = Vector3(45.4, 2.6, 79.0)
-\tadd_child(_box(Vector3(0.68, 0.88, 0.62), Vector3(41.62, 3.04, 77.09), Color(0.94, 0.93, 0.89)))
-\tadd_child(_box(Vector3(0.64, 1.52, 0.60), Vector3(43.35, 3.36, 77.08), Color(0.91, 0.90, 0.86)))
-\tvar tv := AssetRegistry.instantiate_model("rubin.glb", self)
+\t\tvar tv := AssetRegistry.instantiate_model("rubin.glb", self)
 \tif tv != null:
 \t\ttv.position = Vector3(44.63, 3.45, 75.75)
 \tvar rad := AssetRegistry.instantiate_model("radio.glb", self)
