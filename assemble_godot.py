@@ -195,6 +195,7 @@ const EconomyModel = preload("res://scripts/core/kiosk_economy.gd")
 const DoorRulesModel = preload("res://scripts/core/door_rules.gd")
 const DayCycleModel = preload("res://scripts/core/day_cycle.gd")
 const FridgeModel = preload("res://scripts/core/fridge_system.gd")
+const RopeModel = preload("res://scripts/core/rope_system.gd")
 
 var admin_enabled: bool = false
 var is_playing_guitar: bool = false
@@ -204,6 +205,7 @@ var economy = EconomyModel.new()
 var doors = DoorRulesModel.new()
 var clock = DayCycleModel.new()
 var fridge = FridgeModel.new()
+var rope = RopeModel.new(1.46)
 var state: Dictionary = {
 	"build": 248, "year": 1992, "month": 11, "day": 14, "hour": 8.25,
 	"money": 5000, "hunger": 82.0, "thirst": 80.0, "energy": 88.0,
@@ -276,7 +278,8 @@ func save_game() -> void:
 		"economy": economy.capture(),
 		"doors": doors.capture(),
 		"clock": clock.capture(),
-		"fridge": fridge.capture()
+		"fridge": fridge.capture(),
+		"rope": rope.capture()
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -304,6 +307,7 @@ func load_game() -> bool:
 	var next_doors = DoorRulesModel.new()
 	var next_clock = DayCycleModel.new()
 	var next_fridge = FridgeModel.new()
+	var next_rope = RopeModel.new(1.46)
 	if not next_inventory.restore(parsed.get("inventory", {})):
 		notify("Ошибка данных инвентаря", 2.0)
 		return false
@@ -319,6 +323,9 @@ func load_game() -> bool:
 	if parsed.has("fridge") and not next_fridge.restore(parsed.get("fridge", {})):
 		notify("Ошибка данных холодильника", 2.0)
 		return false
+	if parsed.has("rope") and not next_rope.restore(parsed.get("rope", {})):
+		notify("Ошибка данных лестницы", 2.0)
+		return false
 	if not parsed.state is Dictionary:
 		notify("Ошибка состояния игры", 2.0)
 		return false
@@ -327,6 +334,7 @@ func load_game() -> bool:
 	doors = next_doors
 	clock = next_clock
 	fridge = next_fridge
+	rope = next_rope
 	state = parsed.state.duplicate(true)
 	is_playing_guitar = inventory.hand == "guitar"
 	guitar_hint_timer = 0.0
@@ -2020,6 +2028,135 @@ func restore(data: Dictionary) -> bool:
 	apartment_door_open = bool(data.get("apartment_door_open", false))
 	apartment_door_locked = bool(data.get("apartment_door_locked", true))
 	return true
+''')
+
+w("scripts/core/rope_system.gd", '''
+extends RefCounted
+
+enum ClimbState { DETACHED, READY, CLIMBING, AT_TOP, AT_BOTTOM }
+const LADDER_CLIMB_SPEED: float = 0.62
+
+var length: float = 1.46
+var slack: float = 0.25
+var height: float = 0.0
+var min_height: float = 0.0
+var max_height: float = 1.46
+var joystick: float = 0.0
+var state: int = ClimbState.DETACHED
+var hatch_open: bool = false
+
+var is_attached: bool:
+    get: return state != ClimbState.DETACHED
+var is_climbing: bool:
+    get: return state == ClimbState.CLIMBING
+var at_top: bool:
+    get: return state == ClimbState.AT_TOP
+var at_bottom: bool:
+    get: return state == ClimbState.AT_BOTTOM
+var climb_direction: int:
+    get: return 1 if joystick > 0.0 else -1 if joystick < 0.0 else 0
+var remaining_slack: float:
+    get: return maxf(0.0, length - (height - min_height))
+
+func _init(initial_length: float = 1.46) -> void:
+    length = maxf(0.0, initial_length)
+    max_height = length
+
+func attach(bottom_height: float = 0.0, top_height: float = -1.0) -> bool:
+    if not is_finite(bottom_height):
+        return false
+    var top := length if top_height < 0.0 else top_height
+    if top <= bottom_height:
+        return false
+    min_height = bottom_height
+    max_height = top
+    height = bottom_height
+    joystick = 0.0
+    state = ClimbState.AT_BOTTOM
+    return true
+
+func detach() -> void:
+    state = ClimbState.DETACHED
+    joystick = 0.0
+    height = min_height
+
+func set_joystick(vertical: float) -> void:
+    if not is_finite(vertical):
+        return
+    joystick = clampf(vertical, -1.0, 1.0)
+    if not is_attached:
+        return
+    if absf(joystick) < 0.2:
+        joystick = 0.0
+        if state == ClimbState.CLIMBING:
+            state = ClimbState.READY
+        return
+    state = ClimbState.CLIMBING
+
+func set_original_ladder_input(move_y: float) -> void:
+    set_joystick(-move_y)
+
+func tick(seconds: float) -> void:
+    if not is_finite(seconds) or seconds < 0.0:
+        return
+    if not is_attached or joystick == 0.0:
+        return
+    height = clampf(height + joystick * LADDER_CLIMB_SPEED * seconds, min_height, max_height)
+    if height >= max_height - 0.000001:
+        height = max_height
+        state = ClimbState.AT_TOP
+        joystick = 0.0
+    elif height <= min_height + 0.000001:
+        height = min_height
+        state = ClimbState.AT_BOTTOM
+        joystick = 0.0
+    else:
+        state = ClimbState.CLIMBING
+
+func climb_up(seconds: float) -> bool:
+    if not is_attached:
+        return false
+    set_joystick(1.0)
+    tick(seconds)
+    set_joystick(0.0)
+    return at_top
+
+func climb_down(seconds: float) -> bool:
+    if not is_attached:
+        return false
+    set_joystick(-1.0)
+    tick(seconds)
+    set_joystick(0.0)
+    return at_bottom
+
+func toggle_hatch() -> bool:
+    hatch_open = not hatch_open
+    return hatch_open
+
+func capture() -> Dictionary:
+    return {"length":length,"slack":slack,"height":height,"min_height":min_height,"max_height":max_height,"joystick":joystick,"state":state,"hatch_open":hatch_open}
+
+func restore(data: Dictionary) -> bool:
+    var next_length := float(data.get("length",1.46))
+    var next_min := float(data.get("min_height",0.0))
+    var next_max := float(data.get("max_height",next_length))
+    var next_height := float(data.get("height",0.0))
+    var next_state := int(data.get("state",ClimbState.DETACHED))
+    if not is_finite(next_length) or not is_finite(next_min) or not is_finite(next_max) or not is_finite(next_height):
+        return false
+    if next_length < 0.0 or next_max <= next_min or next_height < next_min or next_height > next_max:
+        return false
+    if next_state < ClimbState.DETACHED or next_state > ClimbState.AT_BOTTOM:
+        return false
+    length = next_length
+    slack = maxf(0.0,float(data.get("slack",0.25)))
+    min_height = next_min
+    max_height = next_max
+    height = next_height
+    joystick = clampf(float(data.get("joystick",0.0)),-1.0,1.0)
+    state = next_state
+    hatch_open = bool(data.get("hatch_open",false))
+    return true
 ''')
 
 w("scripts/core/day_cycle.gd", '''
