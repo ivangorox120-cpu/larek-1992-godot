@@ -1337,7 +1337,7 @@ func _process(delta: float) -> void:
         _fridge_freezer_pivot.rotation.y = -GameState.fridge.freezer_angle
     if _fridge_light != null:
         _fridge_light.visible = GameState.fridge.light_on
-        if _apartment_door_pivot != null:
+    if _apartment_door_pivot != null:
         _apartment_door_pivot.rotation.y = -1.35 if GameState.doors.apartment_door_open else 0.0
     if _entrance_door_pivot != null:
         _entrance_door_pivot.rotation.y = -1.35 if GameState.doors.entrance_door_open else 0.0
