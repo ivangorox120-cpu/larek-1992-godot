@@ -201,6 +201,7 @@ func _ready() -> void:
 	economy.new_game()
 	inventory.add("key_apartment", 1)
 	inventory.add("key_entrance", 1)
+	clock.day_changed.connect(_on_day_changed)
 	_sync_economy_state()
 	clock.year = int(state["year"])
 	clock.month = int(state["month"])
@@ -219,6 +220,13 @@ func _process(delta: float) -> void:
 	state["hour"] = float(clock.hour) + float(clock.minute) / 60.0
 	state["money"] = economy.money
 	state["apt_door_locked"] = doors.apartment_door_locked
+
+func _on_day_changed(day_index: int) -> void:
+	while economy.day < day_index:
+		economy.advance_day()
+	state["economy_day"] = economy.day
+	_sync_economy_state()
+	state_changed.emit()
 
 func _sync_economy_state() -> void:
 	var stock_copy: Dictionary = {}
@@ -1057,6 +1065,7 @@ const WEATHER_STATES := ["clear", "overcast", "drizzle", "rain", "light", "norma
 var year: int = 1992
 var month: int = 11
 var day: int = 14
+var game_day: int = 1
 var hour: int = 8
 var minute: int = 15
 var game_minutes_per_real_second: float = 1.0
@@ -1098,8 +1107,9 @@ func _advance_one_minute() -> void:
 				if month > 12:
 					month = 1
 					year += 1
+			game_day += 1
 			_apply_weather(false)
-			day_changed.emit(day)
+			day_changed.emit(game_day)
 	time_changed.emit(hour, minute)
 
 static func _days_in_month(m: int, y: int) -> int:
@@ -1121,9 +1131,9 @@ func set_weather(state: String) -> bool:
 	return true
 
 func _apply_weather(initial: bool) -> void:
-	var value := _hash01(day)
-	var kind := 5 if initial and day == 1 else 0
-	if not (initial and day == 1):
+	var value := _hash01(game_day)
+	var kind := 5 if initial and game_day == 1 else 0
+	if not (initial and game_day == 1):
 		if value < 0.15: kind = 0
 		elif value < 0.35: kind = 1
 		elif value < 0.50: kind = 2
@@ -1154,7 +1164,7 @@ func _hash01(day_value: int) -> float:
 
 func capture() -> Dictionary:
 	return {
-		"year": year, "month": month, "day": day, "hour": hour, "minute": minute,
+		"year": year, "month": month, "day": day, "game_day": game_day, "hour": hour, "minute": minute,
 		"remainder": _minute_accumulator, "weather": weather,
 		"snow": snow, "wind": wind, "fog": fog, "rain": rain
 	}
@@ -1170,6 +1180,7 @@ func restore(data: Dictionary) -> bool:
 	year = y
 	month = m
 	day = d
+	game_day = maxi(1, int(data.get("game_day", 1)))
 	hour = h
 	minute = n
 	_minute_accumulator = clampf(float(data.get("remainder", 0.0)), 0.0, 0.999999)
@@ -1243,6 +1254,7 @@ func _initialize() -> void:
 	assert(clock.restore({"year": 1992, "month": 2, "day": 28, "hour": 23, "minute": 59}))
 	clock.update(1.0)
 	assert(clock.year == 1992 and clock.month == 2 and clock.day == 29)
+	assert(clock.game_day == 2)
 	assert(clock.hour == 0 and clock.minute == 0)
 	assert(clock.weather in DayCycle.WEATHER_STATES)
 	var weather_snapshot: Dictionary = clock.capture()
