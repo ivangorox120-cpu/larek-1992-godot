@@ -48,5 +48,5 @@ jobs:
       - name: Run main scene runtime smoke test
         working-directory: project
         run: |
-          timeout 60s godot --headless --path . --quit-after 5 2>&1 | tee /tmp/larek-runtime.log
-          if grep -Eq "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/larek-runtime.log; then exit 1; fi
+          timeout 60s godot --headless --verbose --path . --quit-after 5 2>&1 | tee /tmp/larek-runtime.log
+          if grep -Eq "SCRIPT ERROR|Parse Error|Failed to load script|ERROR:" /tmp/larek-runtime.log; then exit 1; fi
