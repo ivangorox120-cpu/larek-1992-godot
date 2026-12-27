@@ -451,6 +451,7 @@ var _top_lbl: Label
 var _prompt_lbl: Label
 var _toast_lbl: Label
 var _toast_t: float = 0.0
+var _environment: Environment
 var _admin_box: PanelContainer
 var _admin_in: LineEdit
 var _admin_tools: VBoxContainer
@@ -471,6 +472,7 @@ func _build_env() -> void:
 \tadd_child(sun)
 \tvar we := WorldEnvironment.new()
 \tvar env := Environment.new()
+\t_environment = env
 \tvar sky := Sky.new()
 \tsky.sky_material = ProceduralSkyMaterial.new()
 \tenv.background_mode = Environment.BG_SKY
@@ -649,7 +651,9 @@ func _process(delta: float) -> void:
 \t\t_toast_t -= delta
 \t\tif _toast_t <= 0.0:
 \t\t\t_toast_lbl.text = ""
-\t_top_lbl.text = "1992 | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), int(GameState.state["money"])]
+\tif _environment != null:
+\t\t_environment.fog_density = 0.004 + GameState.clock.fog * 0.018
+\t_top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
 
 func _input(event: InputEvent) -> void:
 \tif event is InputEventScreenTouch:
