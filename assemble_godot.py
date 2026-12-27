@@ -417,7 +417,7 @@ func _ready() -> void:
 \tflashlight.visible = false
 \tflashlight.spot_range = 18.0
 \tcamera.add_child(flashlight)
-\tglobal_position = Vector3(41.8, 2.7, 76.2)
+\tglobal_position = Vector3(45.4, 2.7, 79.0)
 
 func apply_look(d: Vector2) -> void:
 \tyaw -= d.x
@@ -558,6 +558,15 @@ func on_interact(_player: Node) -> void:
     requested.emit()
 ''')
 
+w("scripts/world/fridge_actor.gd", '''
+extends StaticBody3D
+signal requested
+func get_prompt() -> String:
+    return "Открыть / закрыть холодильник ЗИЛ"
+func on_interact(_player: Node) -> void:
+    requested.emit()
+''')
+
 w("scripts/main.gd", '''
 extends Node3D
 const GoodsCatalog = preload("res://scripts/core/goods.gd")
@@ -573,6 +582,9 @@ var _npc_actors: Array[NpcActor] = []
 var _dialog_box: PanelContainer
 var _dialog_name: Label
 var _dialog_text: Label
+var _fridge_door_pivot: Node3D
+var _fridge_freezer_pivot: Node3D
+var _fridge_light: OmniLight3D
 var _kiosk_panel: PanelContainer
 var _kiosk_list: VBoxContainer
 var _kiosk_money_lbl: Label
@@ -721,20 +733,6 @@ func _build_kiosk() -> void:
 	var radio := AssetRegistry.instantiate_model("radio.glb", root)
 	if radio != null:
 		radio.position = Vector3(-0.85,1.2,-0.5)
-	var fridge := AssetRegistry.instantiate_model("fridge_zil.glb", root)
-	if fridge != null:
-		fridge.position = Vector3(0.9,0.05,-0.45)
-		fridge.scale = Vector3.ONE * 0.72
-    var counter_actor := load("res://scripts/world/kiosk_actor.gd").new()
-    counter_actor.position = Vector3(0.0,1.05,1.05)
-    var counter_shape := CollisionShape3D.new()
-    var counter_box := BoxShape3D.new()
-    counter_box.size = Vector3(2.9,0.12,0.52)
-    counter_shape.shape = counter_box
-    counter_actor.add_child(counter_shape)
-    counter_actor.requested.connect(_open_kiosk)
-    add_child(counter_actor)
-
 func _build_entrance() -> void:
 	var panel := Color(0.49,0.51,0.52)
 	var steel := Color(0.55,0.58,0.59)
@@ -773,12 +771,56 @@ func _build_apartment_interior() -> void:
 	if old_chair != null:
 		old_chair.position = Vector3(48.2,2.6,80.8)
 
+func _build_fridge() -> void:
+    var actor := load("res://scripts/world/fridge_actor.gd").new()
+    actor.position = Vector3(42.1, 2.6, 76.2)
+    var collider := CollisionShape3D.new()
+    var collider_shape := BoxShape3D.new()
+    collider_shape.size = Vector3(0.72, 1.42, 0.66)
+    collider.position.y = 0.71
+    collider.shape = collider_shape
+    actor.add_child(collider)
+    _visual_box(Vector3(0.64,1.32,0.56),Vector3(0,0.69,0),Color(0.66,0.68,0.67),actor)
+    _visual_box(Vector3(0.52,0.10,0.48),Vector3(0,1.34,0),Color(0.53,0.55,0.55),actor)
+    _visual_box(Vector3(0.50,0.06,0.46),Vector3(0,0.08,0),Color(0.46,0.48,0.48),actor)
+    _fridge_door_pivot = Node3D.new()
+    _fridge_door_pivot.position = Vector3(0.32,0.0,0.29)
+    actor.add_child(_fridge_door_pivot)
+    _visual_box(Vector3(0.64,1.30,0.13),Vector3(-0.32,0.69,0),Color(0.78,0.80,0.79),_fridge_door_pivot)
+    _visual_box(Vector3(0.54,0.06,0.02),Vector3(-0.32,1.18,0.075),Color(0.55,0.58,0.57),_fridge_door_pivot)
+    _visual_box(Vector3(0.035,0.42,0.045),Vector3(-0.08,0.70,0.09),Color(0.28,0.30,0.30),_fridge_door_pivot)
+    _visual_box(Vector3(0.035,0.42,0.045),Vector3(-0.08,1.05,0.09),Color(0.28,0.30,0.30),_fridge_door_pivot)
+    _visual_box(Vector3(0.12,0.025,0.035),Vector3(-0.08,0.87,0.10),Color(0.24,0.25,0.25),_fridge_door_pivot)
+    _fridge_freezer_pivot = Node3D.new()
+    _fridge_freezer_pivot.position = Vector3(0.32,1.02,0.31)
+    actor.add_child(_fridge_freezer_pivot)
+    _visual_box(Vector3(0.62,0.28,0.10),Vector3(-0.31,0.14,0),Color(0.73,0.75,0.74),_fridge_freezer_pivot)
+    _visual_box(Vector3(0.08,0.025,0.035),Vector3(-0.10,0.14,0.07),Color(0.30,0.31,0.31),_fridge_freezer_pivot)
+    _visual_box(Vector3(0.50,0.02,0.42),Vector3(0,0.42,0.0),Color(0.88,0.89,0.87),actor)
+    _visual_box(Vector3(0.50,0.02,0.42),Vector3(0,0.75,0.0),Color(0.88,0.89,0.87),actor)
+    _visual_box(Vector3(0.50,0.02,0.42),Vector3(0,1.05,0.0),Color(0.88,0.89,0.87),actor)
+    _label3d(actor,"ЗИЛ · МОСКВА",Vector3(0,1.02,0.30),0.065,Color(0.22,0.24,0.24))
+    _fridge_light = OmniLight3D.new()
+    _fridge_light.position = Vector3(0,1.0,0.20)
+    _fridge_light.light_color = Color(1.0,0.88,0.64)
+    _fridge_light.light_energy = 0.8
+    _fridge_light.omni_range = 1.6
+    _fridge_light.visible = false
+    actor.add_child(_fridge_light)
+    actor.requested.connect(_toggle_fridge)
+    add_child(actor)
+
+func _toggle_fridge() -> void:
+    var opened: bool = GameState.fridge.toggle_door()
+    GameState.notify("Холодильник ЗИЛ: " + ("открыт" if opened else "закрыт") + " · %.1f °C" % GameState.fridge.chamber_temp, 2.0)
+
 func _build_world() -> void:
 \tadd_child(_box(Vector3(1000, 1, 720), Vector3(0, -0.5, 0), Color(0.76, 0.78, 0.81)))
 \t_build_city_roads()
 \t_build_kiosk()
 \t_build_entrance()
 \t_build_apartment_interior()
+    _build_fridge()
 \tadd_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
 \tvar apt := AssetRegistry.instantiate_model("apartment.glb", self)
 \tif apt != null:
@@ -990,7 +1032,7 @@ func _toggle_flashlight() -> void:
 \t\tGameState.notify("Фонарик " + ("включён" if player.flashlight.visible else "выключен"), 1.5)
 
 func _tp_apt() -> void:
-\tplayer.global_position = Vector3(41.8, 2.7, 76.2)
+\tplayer.global_position = Vector3(45.4, 2.7, 79.0)
 
 func _tp_kiosk() -> void:
 \tplayer.global_position = Vector3(0.0, 0.3, 4.2)
@@ -1124,7 +1166,13 @@ func _process(delta: float) -> void:
 \t\t\t_toast_lbl.text = ""
 \tif _environment != null:
 \t\t_environment.fog_density = 0.004 + GameState.clock.fog * 0.018
-\t_top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
+\t    if _fridge_door_pivot != null:
+        _fridge_door_pivot.rotation.y = -GameState.fridge.door_angle
+    if _fridge_freezer_pivot != null:
+        _fridge_freezer_pivot.rotation.y = -GameState.fridge.freezer_angle
+    if _fridge_light != null:
+        _fridge_light.visible = GameState.fridge.light_on
+    _top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
 
 func _input(event: InputEvent) -> void:
 \tif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
