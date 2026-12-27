@@ -181,6 +181,7 @@ const InventoryModel = preload("res://scripts/core/inventory.gd")
 const EconomyModel = preload("res://scripts/core/kiosk_economy.gd")
 const DoorRulesModel = preload("res://scripts/core/door_rules.gd")
 const DayCycleModel = preload("res://scripts/core/day_cycle.gd")
+const FridgeModel = preload("res://scripts/core/fridge_system.gd")
 
 var admin_enabled: bool = false
 var is_playing_guitar: bool = false
@@ -189,6 +190,7 @@ var inventory = InventoryModel.new()
 var economy = EconomyModel.new()
 var doors = DoorRulesModel.new()
 var clock = DayCycleModel.new()
+var fridge = FridgeModel.new()
 var state: Dictionary = {
 	"build": 248, "year": 1992, "month": 11, "day": 14, "hour": 8.25,
 	"money": 5000, "hunger": 82.0, "thirst": 80.0, "energy": 88.0,
@@ -213,6 +215,7 @@ func _process(delta: float) -> void:
 	if guitar_hint_timer > 0.0:
 		guitar_hint_timer = maxf(0.0, guitar_hint_timer - delta)
 	clock.update(delta)
+	fridge.update(delta)
 	doors.tick(delta)
 	state["year"] = clock.year
 	state["month"] = clock.month
@@ -256,7 +259,8 @@ func save_game() -> void:
 		"inventory": inventory.capture(),
 		"economy": economy.capture(),
 		"doors": doors.capture(),
-		"clock": clock.capture()
+		"clock": clock.capture(),
+		"fridge": fridge.capture()
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -283,6 +287,7 @@ func load_game() -> bool:
 	var next_economy = EconomyModel.new()
 	var next_doors = DoorRulesModel.new()
 	var next_clock = DayCycleModel.new()
+	var next_fridge = FridgeModel.new()
 	if not next_inventory.restore(parsed.get("inventory", {})):
 		notify("Ошибка данных инвентаря", 2.0)
 		return false
@@ -295,6 +300,9 @@ func load_game() -> bool:
 	if not next_clock.restore(parsed.get("clock", {})):
 		notify("Ошибка даты и времени", 2.0)
 		return false
+	if parsed.has("fridge") and not next_fridge.restore(parsed.get("fridge", {})):
+		notify("Ошибка данных холодильника", 2.0)
+		return false
 	if not parsed.state is Dictionary:
 		notify("Ошибка состояния игры", 2.0)
 		return false
@@ -302,6 +310,7 @@ func load_game() -> bool:
 	economy = next_economy
 	doors = next_doors
 	clock = next_clock
+	fridge = next_fridge
 	state = parsed.state.duplicate(true)
 	_sync_economy_state()
 	state_changed.emit()
@@ -1651,12 +1660,124 @@ func restore(data: Dictionary) -> bool:
 	return true
 ''')
 
+w("scripts/core/fridge_system.gd", '''
+extends RefCounted
+const NORMAL_CHAMBER_TEMP := 4.5
+const NORMAL_FREEZER_TEMP := -12.0
+const PHOTO_SLOT_COUNT := 3
+
+var door_open: bool = false
+var door_angle: float = 0.0
+var freezer_open: bool = false
+var freezer_angle: float = 0.0
+var drawer_open: bool = false
+var drawer_position: float = 0.0
+var thermostat: int = 4
+var chamber_temp: float = NORMAL_CHAMBER_TEMP
+var freezer_temp: float = NORMAL_FREEZER_TEMP
+var frost_level: float = 0.6
+var compressor_running: bool = true
+var photos: Array[String] = ["", "", ""]
+
+var light_on: bool:
+    get:
+        return door_angle > 0.15
+
+func toggle_door() -> bool:
+    door_open = not door_open
+    return door_open
+
+func toggle_freezer() -> bool:
+    freezer_open = not freezer_open
+    return freezer_open
+
+func toggle_drawer() -> bool:
+    drawer_open = not drawer_open
+    return drawer_open
+
+func set_thermostat(value: int) -> void:
+    thermostat = clampi(value, 1, 7)
+
+func place_photo(slot: int, photo_id: String) -> bool:
+    if slot < 0 or slot >= PHOTO_SLOT_COUNT:
+        return false
+    photos[slot] = photo_id
+    return true
+
+func remove_photo(slot: int) -> bool:
+    if slot < 0 or slot >= PHOTO_SLOT_COUNT:
+        return false
+    photos[slot] = ""
+    return true
+
+func update(delta: float) -> void:
+    if not is_finite(delta) or delta <= 0.0:
+        return
+    var door_target := 1.55 if door_open else 0.0
+    var freezer_target := 1.25 if freezer_open else 0.0
+    var drawer_target := 0.22 if drawer_open else 0.0
+    door_angle = move_toward(door_angle, door_target, delta * 6.5)
+    freezer_angle = move_toward(freezer_angle, freezer_target, delta * 6.5)
+    drawer_position = move_toward(drawer_position, drawer_target, delta * 0.9)
+    var chamber_target := 12.0 - float(thermostat) * 0.35 if door_angle > 0.15 else NORMAL_CHAMBER_TEMP - float(thermostat - 4) * 0.6
+    var freezer_target_temp := -8.5 if freezer_angle > 0.15 else NORMAL_FREEZER_TEMP
+    chamber_temp = lerpf(chamber_temp, chamber_target, clampf(delta * 0.12, 0.0, 1.0))
+    freezer_temp = lerpf(freezer_temp, freezer_target_temp, clampf(delta * 0.08, 0.0, 1.0))
+    compressor_running = chamber_temp > chamber_target + 0.15
+    frost_level = clampf(frost_level + (delta * 0.01 if door_angle > 0.15 else -delta * 0.002), 0.0, 1.0)
+
+func capture() -> Dictionary:
+    return {
+        "door_open": door_open, "door_angle": door_angle,
+        "freezer_open": freezer_open, "freezer_angle": freezer_angle,
+        "drawer_open": drawer_open, "drawer_position": drawer_position,
+        "thermostat": thermostat, "chamber_temp": chamber_temp,
+        "freezer_temp": freezer_temp, "frost_level": frost_level,
+        "compressor_running": compressor_running, "photos": photos.duplicate()
+    }
+
+func restore(data: Dictionary) -> bool:
+    var angle := float(data.get("door_angle", 0.0))
+    var freezer_angle_value := float(data.get("freezer_angle", 0.0))
+    var drawer_value := float(data.get("drawer_position", 0.0))
+    var chamber := float(data.get("chamber_temp", NORMAL_CHAMBER_TEMP))
+    var freezer := float(data.get("freezer_temp", NORMAL_FREEZER_TEMP))
+    var frost := float(data.get("frost_level", 0.6))
+    var photo_data: Variant = data.get("photos", ["", "", ""])
+    if not is_finite(angle) or angle < 0.0 or angle > 1.55:
+        return false
+    if not is_finite(freezer_angle_value) or freezer_angle_value < 0.0 or freezer_angle_value > 1.25:
+        return false
+    if not is_finite(drawer_value) or drawer_value < 0.0 or drawer_value > 0.22:
+        return false
+    if not is_finite(chamber) or not is_finite(freezer) or not is_finite(frost) or frost < 0.0 or frost > 1.0:
+        return false
+    if not photo_data is Array or photo_data.size() != PHOTO_SLOT_COUNT:
+        return false
+    door_open = bool(data.get("door_open", false))
+    door_angle = angle
+    freezer_open = bool(data.get("freezer_open", false))
+    freezer_angle = freezer_angle_value
+    drawer_open = bool(data.get("drawer_open", false))
+    drawer_position = drawer_value
+    thermostat = clampi(int(data.get("thermostat", 4)), 1, 7)
+    chamber_temp = chamber
+    freezer_temp = freezer
+    frost_level = frost
+    compressor_running = bool(data.get("compressor_running", true))
+    photos.clear()
+    for photo in photo_data:
+        photos.append(str(photo))
+    return true
+''')
+
 w("tests/core_smoke_test.gd", '''
 extends SceneTree
 const Inventory = preload("res://scripts/core/inventory.gd")
 const Economy = preload("res://scripts/core/kiosk_economy.gd")
 const DoorRules = preload("res://scripts/core/door_rules.gd")
 const DayCycle = preload("res://scripts/core/day_cycle.gd")
+const Fridge = preload("res://scripts/core/fridge_system.gd")
 const NpcActor = preload("res://scripts/npc/npc_actor.gd")
 
 func _expect(condition: bool, message: String) -> void:
@@ -1726,6 +1847,20 @@ func _initialize() -> void:
 	assert(restored_clock.snow >= 0.0 and restored_clock.snow <= 1.0)
 	assert(restored_clock.set_weather("blizzard"))
 	assert(restored_clock.weather == "blizzard")
+
+	var fridge = Fridge.new()
+	assert(fridge.door_angle == 0.0)
+	assert(fridge.toggle_door())
+	fridge.update(1.0)
+	assert(fridge.door_angle > 1.0)
+	assert(fridge.light_on)
+	fridge.set_thermostat(7)
+	assert(fridge.thermostat == 7)
+	var fridge_snapshot: Dictionary = fridge.capture()
+	var restored_fridge = Fridge.new()
+	assert(restored_fridge.restore(fridge_snapshot))
+	assert(restored_fridge.thermostat == 7)
+	assert(restored_fridge.door_open)
 
 	var npc = NpcActor.new()
 	npc.configure("marat", "Марат", "dialog_marat", "npc_x_marat.glb")
