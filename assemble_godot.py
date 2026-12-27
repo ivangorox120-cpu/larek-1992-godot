@@ -469,10 +469,20 @@ func _physics_process(delta: float) -> void:
 \t_target = null
 \tif ray.is_colliding():
 \t\tvar c := ray.get_collider() as Node
-\t\tif c != null and c.has_method("get_prompt"):
-\t\t\t_target = c
-\t\t\tprompt_changed.emit(str(c.get_prompt()))
-\t\t\treturn
+\t\tif c != null:
+\t\t\tvar collision_point := ray.get_collision_point()
+\t\t\tif c.has_method("get_interaction_range"):
+\t\t\t\tvar interaction_distance := camera.global_position.distance_to(collision_point)
+\t\t\t\tif interaction_distance > float(c.get_interaction_range()):
+\t\t\t\t\tprompt_changed.emit("")
+\t\t\t\t\treturn
+\t\t\tif c.has_method("is_handle_hit") and not bool(c.is_handle_hit(collision_point)):
+\t\t\t\tprompt_changed.emit("")
+\t\t\t\treturn
+\t\t\tif c.has_method("get_prompt"):
+\t\t\t\t_target = c
+\t\t\t\tprompt_changed.emit(str(c.get_prompt()))
+\t\t\t\treturn
 \tprompt_changed.emit("")
 
 func toggle_sprint() -> void:
@@ -614,8 +624,23 @@ w("scripts/world/door_actor.gd", '''
 extends StaticBody3D
 signal requested
 var prompt_text: String = "Открыть"
+var require_handle: bool = false
+var handle_pivot: Node3D
+var handle_local_position: Vector3 = Vector3.ZERO
+
 func get_prompt() -> String:
     return prompt_text
+
+func get_interaction_range() -> float:
+    return 1.0
+
+func is_handle_hit(world_point: Vector3) -> bool:
+    if not require_handle:
+        return true
+    if handle_pivot == null:
+        return false
+    return world_point.distance_to(handle_pivot.to_global(handle_local_position)) <= 0.22
+
 func on_interact(_player: Node) -> void:
     requested.emit()
 ''')
@@ -902,6 +927,9 @@ func _build_doors() -> void:
     _apartment_door_pivot = Node3D.new()
     _apartment_door_pivot.position = Vector3(-0.45,0.0,0.0)
     _apartment_door_actor.add_child(_apartment_door_pivot)
+    _apartment_door_actor.require_handle = true
+    _apartment_door_actor.handle_pivot = _apartment_door_pivot
+    _apartment_door_actor.handle_local_position = Vector3(0.78,1.05,0.06)
     _visual_box(Vector3(0.9,2.1,0.075),Vector3(0.45,1.05,0),Color(0.36,0.23,0.15),_apartment_door_pivot)
     _visual_box(Vector3(0.055,0.65,0.035),Vector3(0.78,1.05,0.06),Color(0.72,0.62,0.36),_apartment_door_pivot)
     var apartment_collision := CollisionShape3D.new()
@@ -919,6 +947,9 @@ func _build_doors() -> void:
     _entrance_door_pivot = Node3D.new()
     _entrance_door_pivot.position = Vector3(-0.45,0.0,0.0)
     _entrance_door_actor.add_child(_entrance_door_pivot)
+    _entrance_door_actor.require_handle = true
+    _entrance_door_actor.handle_pivot = _entrance_door_pivot
+    _entrance_door_actor.handle_local_position = Vector3(0.78,1.05,0.06)
     _visual_box(Vector3(0.9,2.1,0.075),Vector3(0.45,1.05,0),Color(0.35,0.38,0.39),_entrance_door_pivot)
     _visual_box(Vector3(0.055,0.65,0.035),Vector3(0.78,1.05,0.06),Color(0.72,0.62,0.36),_entrance_door_pivot)
     var entrance_collision := CollisionShape3D.new()
@@ -1276,12 +1307,6 @@ func _toggle_flashlight() -> void:
         player.flashlight.visible = not player.flashlight.visible
         GameState.notify("Фонарик " + ("включён" if player.flashlight.visible else "выключен"), 1.5)
 
-func _tp_apt() -> void:
-    player.global_position = Vector3(45.4, 2.7, 79.0)
-
-func _tp_kiosk() -> void:
-    player.global_position = Vector3(0.0, 0.3, 4.2)
-
 func _toggle_tv() -> void:
     GameState.state["tv_on"] = not bool(GameState.state["tv_on"])
     GameState.state["tv_channel"] = (int(GameState.state["tv_channel"]) % 10) + 1
@@ -1424,8 +1449,6 @@ func _build_hud() -> void:
     _add_btn(row, "Присесть", player.toggle_crouch)
     _add_btn(row, "Прыжок", player.jump)
     _add_btn(row, "Фонарик", _toggle_flashlight)
-    _add_btn(row, "Кв.4", _tp_apt)
-    _add_btn(row, "Ларёк", _tp_kiosk)
     _add_btn(row, "ТВ", _toggle_tv)
     _add_btn(row, "Радио", _toggle_radio)
     _add_btn(row, "Сохр", _do_save)
