@@ -53,6 +53,10 @@ jobs:
         working-directory: project
         run: godot --headless --import --quit || true
 
+      - name: Run gameplay core smoke tests
+        working-directory: project
+        run: godot --headless --path . --script res://tests/core_smoke_test.gd
+
       - name: Export Android APK
         working-directory: project
         run: |
