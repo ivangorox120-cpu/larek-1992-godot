@@ -1559,6 +1559,11 @@ const DoorRules = preload("res://scripts/core/door_rules.gd")
 const DayCycle = preload("res://scripts/core/day_cycle.gd")
 const NpcActor = preload("res://scripts/npc/npc_actor.gd")
 
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		push_error("CORE_SMOKE_TEST failed: " + message)
+		quit(1)
+
 func _initialize() -> void:
 	var inventory = Inventory.new()
 	assert(inventory.add("cigarettes", 3))
@@ -1624,15 +1629,16 @@ func _initialize() -> void:
 
 	var npc = NpcActor.new()
 	npc.configure("marat", "Марат", "dialog_marat", "npc_x_marat.glb")
-	assert(npc.get_prompt() == "Поговорить: Марат")
-	assert(npc._dialogue_line().contains("ларька дяди Толи"))
-	assert(not npc.apply_hit(Vector3(7.9, 0.0, 0.0)))
-	assert(npc.apply_hit(Vector3(8.0, 0.0, 0.0)))
-	assert(npc.ragdolled)
-	assert(npc.get_prompt().is_empty())
+	_expect(npc.get_prompt() == "Поговорить: Марат", "NPC prompt")
+	_expect(npc._dialogue_line().contains("ларька дяди Толи"), "NPC dialogue")
+	_expect(not npc.apply_hit(Vector3(7.9, 0.0, 0.0)), "weak hit threshold")
+	_expect(npc.apply_hit(Vector3(8.0, 0.0, 0.0)), "strong hit threshold")
+	_expect(npc.ragdolled, "ragdoll state")
+	_expect(npc.get_prompt().is_empty(), "ragdoll interaction lock")
 	npc.revive()
-	assert(not npc.ragdolled)
-	assert(npc.get_prompt() == "Поговорить: Марат")
+	_expect(not npc.ragdolled, "NPC revive")
+	_expect(npc.get_prompt() == "Поговорить: Марат", "revived prompt")
+	npc.free()
 	print("CORE_SMOKE_TEST: PASS")
 	quit(0)
 ''')
