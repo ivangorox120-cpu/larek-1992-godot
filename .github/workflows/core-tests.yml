@@ -10,6 +10,7 @@ permissions:
 jobs:
   core-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout Godot port
         uses: actions/checkout@v4
@@ -38,4 +39,4 @@ jobs:
 
       - name: Run gameplay core smoke tests
         working-directory: project
-        run: godot --headless --path . --script res://tests/core_smoke_test.gd
+        run: timeout 90s godot --headless --path . --script res://tests/core_smoke_test.gd
