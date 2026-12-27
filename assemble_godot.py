@@ -216,6 +216,7 @@ func _ready() -> void:
 	economy.new_game()
 	inventory.add("key_apartment", 1)
 	inventory.add("key_entrance", 1)
+	inventory.add("guitar", 1)
 	clock.day_changed.connect(_on_day_changed)
 	_sync_economy_state()
 	clock.year = int(state["year"])
@@ -265,6 +266,8 @@ func format_clock() -> String:
 
 func save_game() -> void:
 	state["seller"] = false
+	state["held_item"] = inventory.hand
+	state["is_playing_guitar"] = is_playing_guitar
 	_sync_economy_state()
 	var payload := {
 		"version": 2,
@@ -325,6 +328,8 @@ func load_game() -> bool:
 	clock = next_clock
 	fridge = next_fridge
 	state = parsed.state.duplicate(true)
+	is_playing_guitar = inventory.hand == "guitar"
+	guitar_hint_timer = 0.0
 	_sync_economy_state()
 	state_changed.emit()
 	notify("Загрузка завершена", 2.0)
@@ -1111,6 +1116,41 @@ func _on_npc_spoken(npc_name: String, dialogue_id: String, line: String) -> void
 func _close_dialog() -> void:
     _dialog_box.visible = false
 
+func _start_guitar() -> void:
+    if _held_guitar != null:
+        _held_guitar.queue_free()
+        _held_guitar = null
+    if player == null or player.camera == null:
+        return
+    _held_guitar = AssetRegistry.instantiate_model("guitar.glb", player.camera)
+    if _held_guitar != null:
+        _held_guitar.position = Vector3(0.34,-0.38,-0.58)
+        _held_guitar.rotation = Vector3(0.12,0.25,0.08)
+        _held_guitar.scale = Vector3.ONE * 0.42
+
+func _stop_guitar() -> void:
+    if _held_guitar != null:
+        _held_guitar.queue_free()
+        _held_guitar = null
+
+func _sync_guitar_state() -> void:
+    if GameState.is_playing_guitar:
+        _start_guitar()
+    else:
+        _stop_guitar()
+    if _inventory_button != null:
+        _inventory_button.visible = not GameState.is_playing_guitar
+
+func _toggle_guitar() -> void:
+    if GameState.is_playing_guitar:
+        GameState.inventory.clear_hand()
+        GameState.is_playing_guitar = false
+        GameState.guitar_hint_timer = 0.0
+        _stop_guitar()
+    else:
+        _equip_inventory_item("guitar")
+    _refresh_inventory()
+
 func _open_inventory() -> void:
     _refresh_inventory()
     _inventory_panel.visible = true
@@ -1165,16 +1205,30 @@ func _refresh_inventory() -> void:
 
 func _equip_inventory_item(id: String) -> void:
     if GameState.inventory.try_equip(id):
+        GameState.is_playing_guitar = id == "guitar"
+        GameState.guitar_hint_timer = 3.0 if GameState.is_playing_guitar else 0.0
+        if GameState.is_playing_guitar:
+            _inventory_panel.visible = false
+            _start_guitar()
+        else:
+            _stop_guitar()
         GameState.notify("В руках: " + _item_title(id), 1.5)
         _refresh_inventory()
 
 func _drop_inventory_item(id: String) -> void:
     if GameState.inventory.remove(id, 1):
+        if id == "guitar":
+            GameState.is_playing_guitar = false
+            GameState.guitar_hint_timer = 0.0
+            _stop_guitar()
         GameState.notify("Выброшено: " + _item_title(id), 1.5)
         _refresh_inventory()
 
 func _clear_inventory_hand() -> void:
     GameState.inventory.clear_hand()
+    GameState.is_playing_guitar = false
+    GameState.guitar_hint_timer = 0.0
+    _stop_guitar()
     _refresh_inventory()
 
 func _open_kiosk() -> void:
@@ -1326,6 +1380,8 @@ func _do_load() -> void:
         var p: Variant = GameState.state.get("player_position", [0.0, 0.3, 4.2])
         if p is Array and p.size() == 3:
             player.global_position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+        _sync_guitar_state()
+        _refresh_inventory()
 
 func _toggle_admin() -> void:
     _admin_box.visible = not _admin_box.visible
@@ -1437,6 +1493,11 @@ func _build_hud() -> void:
     _prompt_lbl = Label.new()
     _prompt_lbl.position = Vector2(440, 620)
     hud.add_child(_prompt_lbl)
+    _guitar_hint_lbl = Label.new()
+    _guitar_hint_lbl.text = "Можно играть на гитаре"
+    _guitar_hint_lbl.position = Vector2(450, 90)
+    _guitar_hint_lbl.visible = false
+    hud.add_child(_guitar_hint_lbl)
     _toast_lbl = Label.new()
     _toast_lbl.position = Vector2(360, 56)
     hud.add_child(_toast_lbl)
@@ -1444,7 +1505,11 @@ func _build_hud() -> void:
     row.position = Vector2(720, 14)
     hud.add_child(row)
     _add_btn(row, "Действие", _interact)
-    _add_btn(row, "Инвентарь", _open_inventory)
+    _inventory_button = Button.new()
+    _inventory_button.text = "Инвентарь"
+    _inventory_button.pressed.connect(_open_inventory)
+    row.add_child(_inventory_button)
+    _add_btn(row, "Гитара", _toggle_guitar)
     _add_btn(row, "Бег", player.toggle_sprint)
     _add_btn(row, "Присесть", player.toggle_crouch)
     _add_btn(row, "Прыжок", player.jump)
@@ -1493,6 +1558,10 @@ func _process(delta: float) -> void:
         _apartment_door_pivot.rotation.y = -1.35 if GameState.doors.apartment_door_open else 0.0
     if _entrance_door_pivot != null:
         _entrance_door_pivot.rotation.y = -1.35 if GameState.doors.entrance_door_open else 0.0
+    if _inventory_button != null:
+        _inventory_button.visible = not GameState.is_playing_guitar
+    if _guitar_hint_lbl != null:
+        _guitar_hint_lbl.visible = GameState.is_playing_guitar and GameState.guitar_hint_timer > 0.0
     _top_lbl.text = "1992 | %s | %s | %d руб. | В руках: %s" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"]), _item_title(GameState.inventory.hand) if not GameState.inventory.hand.is_empty() else "пусто"]
 
 func _input(event: InputEvent) -> void:
@@ -1518,6 +1587,8 @@ func _input(event: InputEvent) -> void:
         if dev.index == _joy_id:
             player.touch_move = ((dev.position - _joy_orig) / 80.0).limit_length(1.0)
         elif dev.index == _look_id:
+            player.apply_look(dev.relative * 0.0045)
+  elif dev.index == _look_id:
             player.apply_look(dev.relative * 0.0045)
 ''')
 
