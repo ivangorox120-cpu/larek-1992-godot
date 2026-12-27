@@ -144,6 +144,9 @@ func instantiate_model(fn: String, parent: Node = null) -> Node3D:
 \tif ps is PackedScene:
 \t\tvar inst := ps.instantiate() as Node3D
 \t\tif inst != null:
+\t\t\tif inst is MeshInstance3D and inst.mesh == null:
+\t\t\t\tinst.free()
+\t\t\t\treturn null
 \t\t\t_strip_empty_meshes(inst)
 \t\t\tif parent != null:
 \t\t\t\tparent.add_child(inst)
