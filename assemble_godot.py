@@ -444,6 +444,7 @@ func _ready() -> void:
 \thead.add_child(camera)
 \tray = RayCast3D.new()
 \tray.target_position = Vector3(0, -0.85, -3.8)
+\tray.collision_mask = 3
 \tcamera.add_child(ray)
 \tflashlight = SpotLight3D.new()
 \tflashlight.visible = false
@@ -655,6 +656,12 @@ var require_handle: bool = false
 var handle_pivot: Node3D
 var handle_local_position: Vector3 = Vector3.ZERO
 var interaction_range: float = 1.0
+var blocks_player: bool = true
+
+func _ready() -> void:
+    if not blocks_player:
+        collision_layer = 2
+        collision_mask = 0
 
 func get_prompt() -> String:
     return prompt_text
@@ -1021,6 +1028,7 @@ func _build_doors() -> void:
 
     var intercom: Variant = load("res://scripts/world/door_actor.gd").new()
     intercom.position = Vector3(38.1,1.5,73.92)
+    intercom.blocks_player = false
     intercom.prompt_text = "Домофон · ввести код"
     var intercom_shape := CollisionShape3D.new()
     var intercom_box := BoxShape3D.new()
@@ -1032,6 +1040,7 @@ func _build_doors() -> void:
 
     var exit_button: Variant = load("res://scripts/world/door_actor.gd").new()
     exit_button.position = Vector3(35.9,1.2,73.92)
+    exit_button.blocks_player = false
     exit_button.prompt_text = "Нажать кнопку выхода"
     var exit_shape := CollisionShape3D.new()
     var exit_box := BoxShape3D.new()
@@ -1104,6 +1113,7 @@ func _build_ladder() -> void:
 
     _ladder_base_actor = load("res://scripts/world/door_actor.gd").new()
     _ladder_base_actor.position = Vector3(40.7,3.2,74.8)
+    _ladder_base_actor.blocks_player = false
     _ladder_base_actor.prompt_text = "Влезть на лестницу"
     _ladder_base_actor.interaction_range = 1.5
     var base_shape := CollisionShape3D.new()
@@ -1116,6 +1126,7 @@ func _build_ladder() -> void:
 
     _ladder_top_actor = load("res://scripts/world/door_actor.gd").new()
     _ladder_top_actor.position = Vector3(40.7,13.52,74.8)
+    _ladder_top_actor.blocks_player = false
     _ladder_top_actor.prompt_text = "Выйти на крышу"
     _ladder_top_actor.interaction_range = 2.0
     var top_shape := CollisionShape3D.new()
@@ -1128,6 +1139,7 @@ func _build_ladder() -> void:
 
     _roof_hatch_actor = load("res://scripts/world/door_actor.gd").new()
     _roof_hatch_actor.position = Vector3(40.7,12.86,74.75)
+    _roof_hatch_actor.blocks_player = false
     _roof_hatch_actor.prompt_text = "Открыть люк крыши"
     _roof_hatch_actor.interaction_range = 2.0
     _roof_hatch_collision = CollisionShape3D.new()
@@ -1140,6 +1152,7 @@ func _build_ladder() -> void:
 
     _roof_exit_actor = load("res://scripts/world/door_actor.gd").new()
     _roof_exit_actor.position = Vector3(40.7,14.52,75.95)
+    _roof_exit_actor.blocks_player = false
     _roof_exit_actor.prompt_text = "Спуститься к лестнице"
     _roof_exit_actor.interaction_range = 2.0
     var roof_exit_shape := CollisionShape3D.new()
