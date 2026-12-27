@@ -1194,7 +1194,6 @@ func _toggle_roof_hatch() -> void:
         GameState.rope.toggle_hatch()
         GameState.rope.max_height = 10.92
     _roof_hatch_pivot.rotation.x = PI * 0.5 if GameState.rope.hatch_open else 0.0
-    _roof_hatch_collision.disabled = GameState.rope.hatch_open
     _roof_hatch_actor.prompt_text = "Закрыть люк крыши" if GameState.rope.hatch_open else "Открыть люк крыши"
     AudioManager.play_3d("stuk.mp3",Vector3(40.7,12.86,74.75),-8.0)
 
@@ -1767,8 +1766,6 @@ func _process(delta: float) -> void:
         _entrance_door_pivot.rotation.y = -1.35 if GameState.doors.entrance_door_open else 0.0
     if _roof_hatch_pivot != null:
         _roof_hatch_pivot.rotation.x = PI * 0.5 if GameState.rope.hatch_open else 0.0
-        if _roof_hatch_collision != null:
-            _roof_hatch_collision.disabled = GameState.rope.hatch_open
         if _roof_hatch_actor != null:
             _roof_hatch_actor.prompt_text = "Закрыть люк крыши" if GameState.rope.hatch_open else "Открыть люк крыши"
     if _inventory_button != null:
