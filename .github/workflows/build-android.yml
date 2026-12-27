@@ -3,7 +3,7 @@ name: Build Larek 1992 Android APK (Godot 4.3)
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, godot-core-systems ]
 
 permissions:
   contents: write
