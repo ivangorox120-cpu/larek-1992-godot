@@ -644,6 +644,9 @@ var _apartment_door_pivot: Node3D
 var _entrance_door_pivot: Node3D
 var _intercom_panel: PanelContainer
 var _intercom_input: LineEdit
+var _inventory_panel: PanelContainer
+var _inventory_list: VBoxContainer
+var _inventory_hand_lbl: Label
 var _kiosk_panel: PanelContainer
 var _kiosk_list: VBoxContainer
 var _kiosk_money_lbl: Label
@@ -954,10 +957,10 @@ func _toggle_apartment_door() -> void:
         GameState.doors.close_apartment_door(false)
         _apartment_door_actor.prompt_text = "Открыть дверь квартиры"
         return
-    if GameState.doors.try_open_apartment(GameState.inventory.has_item("key_apartment")):
+    if GameState.doors.try_open_apartment(GameState.inventory.hand == "key_apartment"):
         _apartment_door_actor.prompt_text = "Закрыть дверь квартиры"
     else:
-        GameState.notify("Нужен ключ от квартиры", 2.0)
+        GameState.notify("Возьмите ключ от квартиры в инвентаре", 2.0)
 
 func _toggle_entrance_door() -> void:
     if GameState.doors.entrance_door_open:
@@ -1076,6 +1079,72 @@ func _on_npc_spoken(npc_name: String, dialogue_id: String, line: String) -> void
 
 func _close_dialog() -> void:
     _dialog_box.visible = false
+
+func _open_inventory() -> void:
+    _refresh_inventory()
+    _inventory_panel.visible = true
+
+func _close_inventory() -> void:
+    _inventory_panel.visible = false
+
+func _item_title(id: String) -> String:
+    match id:
+        "key_apartment": return "Ключ от квартиры"
+        "key_entrance": return "Ключ от подъезда"
+        "cig": return "Сигареты"
+        "gun": return "Пистолет"
+        "phone": return "Телефон"
+        "flashlight": return "Фонарик"
+        "books": return "Книги"
+        "chair": return "Стул"
+        "lamp": return "Лампа"
+        "tv": return "Телевизор"
+        "alarm": return "Будильник"
+        _: return id
+
+func _refresh_inventory() -> void:
+    if _inventory_list == null:
+        return
+    for child in _inventory_list.get_children():
+        _inventory_list.remove_child(child)
+        child.queue_free()
+    var hand_id := GameState.inventory.hand
+    _inventory_hand_lbl.text = "В руках: " + (_item_title(hand_id) if not hand_id.is_empty() else "ничего")
+    if GameState.inventory.counts.is_empty():
+        var empty_label := Label.new()
+        empty_label.text = "Инвентарь пуст"
+        _inventory_list.add_child(empty_label)
+        return
+    for raw_id in GameState.inventory.counts:
+        var id := str(raw_id)
+        var row := HBoxContainer.new()
+        var title := Label.new()
+        title.text = "%s × %d" % [_item_title(id), GameState.inventory.count(id)]
+        title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(title)
+        var equip_button := Button.new()
+        equip_button.text = "Взять"
+        equip_button.pressed.connect(_equip_inventory_item.bind(id))
+        row.add_child(equip_button)
+        var drop_button := Button.new()
+        drop_button.text = "Выбросить"
+        drop_button.pressed.connect(_drop_inventory_item.bind(id))
+        row.add_child(drop_button)
+        _inventory_list.add_child(row)
+
+func _equip_inventory_item(id: String) -> void:
+    if GameState.inventory.try_equip(id):
+        GameState.notify("В руках: " + _item_title(id), 1.5)
+        _refresh_inventory()
+
+func _drop_inventory_item(id: String) -> void:
+    if GameState.inventory.remove(id, 1):
+        GameState.notify("Выброшено: " + _item_title(id), 1.5)
+        _refresh_inventory()
+
+func _clear_inventory_hand() -> void:
+    GameState.inventory.clear_hand()
+    _refresh_inventory()
 
 func _open_kiosk() -> void:
     _refresh_kiosk_panel()
@@ -1312,6 +1381,31 @@ func _build_hud() -> void:
     _intercom_panel.add_child(intercom_col)
     hud.add_child(_intercom_panel)
 
+    _inventory_panel = PanelContainer.new()
+    _inventory_panel.visible = false
+    _inventory_panel.position = Vector2(280, 100)
+    _inventory_panel.custom_minimum_size = Vector2(720, 500)
+    var inventory_col := VBoxContainer.new()
+    var inventory_title := Label.new()
+    inventory_title.text = "ИНВЕНТАРЬ"
+    inventory_title.add_theme_font_size_override("font_size", 24)
+    inventory_col.add_child(inventory_title)
+    _inventory_hand_lbl = Label.new()
+    inventory_col.add_child(_inventory_hand_lbl)
+    var inventory_scroll := ScrollContainer.new()
+    inventory_scroll.custom_minimum_size = Vector2(680, 350)
+    inventory_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _inventory_list = VBoxContainer.new()
+    _inventory_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    inventory_scroll.add_child(_inventory_list)
+    inventory_col.add_child(inventory_scroll)
+    var inventory_buttons := HBoxContainer.new()
+    _add_btn(inventory_buttons, "Убрать из рук", _clear_inventory_hand)
+    _add_btn(inventory_buttons, "Закрыть", _close_inventory)
+    inventory_col.add_child(inventory_buttons)
+    _inventory_panel.add_child(inventory_col)
+    hud.add_child(_inventory_panel)
+
     _top_lbl = Label.new()
     _top_lbl.position = Vector2(18, 14)
     hud.add_child(_top_lbl)
@@ -1325,6 +1419,7 @@ func _build_hud() -> void:
     row.position = Vector2(720, 14)
     hud.add_child(row)
     _add_btn(row, "Действие", _interact)
+    _add_btn(row, "Инвентарь", _open_inventory)
     _add_btn(row, "Бег", player.toggle_sprint)
     _add_btn(row, "Присесть", player.toggle_crouch)
     _add_btn(row, "Прыжок", player.jump)
@@ -1354,6 +1449,7 @@ func _build_hud() -> void:
     hud.add_child(_admin_box)
 
     GameState.toast_requested.connect(_on_toast)
+    GameState.inventory.changed.connect(_refresh_inventory)
     player.prompt_changed.connect(_on_prompt)
 
 func _process(delta: float) -> void:
@@ -1374,7 +1470,7 @@ func _process(delta: float) -> void:
         _apartment_door_pivot.rotation.y = -1.35 if GameState.doors.apartment_door_open else 0.0
     if _entrance_door_pivot != null:
         _entrance_door_pivot.rotation.y = -1.35 if GameState.doors.entrance_door_open else 0.0
-    _top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
+    _top_lbl.text = "1992 | %s | %s | %d руб. | В руках: %s" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"]), _item_title(GameState.inventory.hand) if not GameState.inventory.hand.is_empty() else "пусто"]
 
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
