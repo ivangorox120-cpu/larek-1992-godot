@@ -76,6 +76,7 @@ jobs:
           path: project/build/larek-1992-build248-godot4.apk
 
       - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v248-godot4-${{ github.run_number }}
