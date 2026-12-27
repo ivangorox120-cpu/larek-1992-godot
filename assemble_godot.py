@@ -620,8 +620,18 @@ func _ready() -> void:
     player = PlayerController.new()
     add_child(player)
     _build_hud()
+    _audit_scene_meshes(self)
     AudioManager.start_ambience()
     GameState.notify("Ларёк 1992 · Build 248 (Godot 4.3 Android)", 4.0)
+
+func _audit_scene_meshes(root: Node) -> void:
+    for child in root.get_children():
+        if child is MeshInstance3D and child.mesh == null:
+            push_warning("Removed empty mesh node: " + str(child.get_path()))
+            root.remove_child(child)
+            child.free()
+        else:
+            _audit_scene_meshes(child)
 
 func _build_env() -> void:
     var sun := DirectionalLight3D.new()
