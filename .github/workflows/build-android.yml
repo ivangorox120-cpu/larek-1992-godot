@@ -18,6 +18,7 @@ jobs:
   export-android:
     name: Export Android APK (Godot 4.3)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -57,11 +58,11 @@ jobs:
 
       - name: Import Godot 4.3 Resources
         working-directory: project
-        run: godot --headless --import --quit || true
+        run: godot --headless --import --quit
 
       - name: Run gameplay core smoke tests
         working-directory: project
-        run: godot --headless --path . --script res://tests/core_smoke_test.gd
+        run: timeout 90s godot --headless --path . --script res://tests/core_smoke_test.gd
 
       - name: Export Android APK
         working-directory: project
