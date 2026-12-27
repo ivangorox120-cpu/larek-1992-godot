@@ -217,7 +217,6 @@ func _process(delta: float) -> void:
 	state["hour"] = float(clock.hour) + float(clock.minute) / 60.0
 	state["money"] = economy.money
 	state["apt_door_locked"] = doors.apartment_door_locked
-	_sync_economy_state()
 
 func _sync_economy_state() -> void:
 	var stock_copy: Dictionary = {}
@@ -232,6 +231,7 @@ func notify(msg: String, dur: float = 3.0) -> void:
 func add_money(v: int) -> void:
 	if economy.earn(v):
 		state["money"] = economy.money
+		_sync_economy_state()
 		state_changed.emit()
 
 func format_clock() -> String:
