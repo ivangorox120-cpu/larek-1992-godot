@@ -1382,6 +1382,8 @@ func _do_load() -> void:
         if p is Array and p.size() == 3:
             player.global_position = Vector3(float(p[0]), float(p[1]), float(p[2]))
         _sync_guitar_state()
+        if not GameState.inventory.changed.is_connected(_refresh_inventory):
+            GameState.inventory.changed.connect(_refresh_inventory)
         _refresh_inventory()
 
 func _toggle_admin() -> void:
