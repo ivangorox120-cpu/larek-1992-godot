@@ -602,604 +602,604 @@ var _admin_in: LineEdit
 var _admin_tools: VBoxContainer
 
 func _ready() -> void:
-\t_build_env()
-\t_build_world()
-\tplayer = PlayerController.new()
-\tadd_child(player)
-\t_build_hud()
-\tAudioManager.start_ambience()
-\tGameState.notify("Ларёк 1992 · Build 248 (Godot 4.3 Android)", 4.0)
+    _build_env()
+    _build_world()
+    player = PlayerController.new()
+    add_child(player)
+    _build_hud()
+    AudioManager.start_ambience()
+    GameState.notify("Ларёк 1992 · Build 248 (Godot 4.3 Android)", 4.0)
 
 func _build_env() -> void:
-\tvar sun := DirectionalLight3D.new()
-\tsun.rotation_degrees = Vector3(-42, 28, 0)
-\tsun.shadow_enabled = true
-\tadd_child(sun)
-\tvar we := WorldEnvironment.new()
-\tvar env := Environment.new()
-\t_environment = env
-\tvar sky := Sky.new()
-\tsky.sky_material = ProceduralSkyMaterial.new()
-\tenv.background_mode = Environment.BG_SKY
-\tenv.sky = sky
-\tenv.fog_enabled = true
-\tenv.fog_density = 0.004
-\twe.environment = env
-\tadd_child(we)
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-42, 28, 0)
+    sun.shadow_enabled = true
+    add_child(sun)
+    var we := WorldEnvironment.new()
+    var env := Environment.new()
+    _environment = env
+    var sky := Sky.new()
+    sky.sky_material = ProceduralSkyMaterial.new()
+    env.background_mode = Environment.BG_SKY
+    env.sky = sky
+    env.fog_enabled = true
+    env.fog_density = 0.004
+    we.environment = env
+    add_child(we)
 
 func _box(sz: Vector3, pos: Vector3, col: Color) -> StaticBody3D:
-\tvar sb := StaticBody3D.new()
-\tsb.position = pos
-\tvar cs := CollisionShape3D.new()
-\tvar bs := BoxShape3D.new()
-\tbs.size = sz
-\tcs.shape = bs
-\tsb.add_child(cs)
-\tvar mi := MeshInstance3D.new()
-\tvar bm := BoxMesh.new()
-\tbm.size = sz
-\tmi.mesh = bm
-\tmi.material_override = AssetRegistry.make_mat(col)
-\tsb.add_child(mi)
-\treturn sb
+    var sb := StaticBody3D.new()
+    sb.position = pos
+    var cs := CollisionShape3D.new()
+    var bs := BoxShape3D.new()
+    bs.size = sz
+    cs.shape = bs
+    sb.add_child(cs)
+    var mi := MeshInstance3D.new()
+    var bm := BoxMesh.new()
+    bm.size = sz
+    mi.mesh = bm
+    mi.material_override = AssetRegistry.make_mat(col)
+    sb.add_child(mi)
+    return sb
 
 func _visual_box(sz: Vector3, pos: Vector3, col: Color, parent: Node3D = null) -> MeshInstance3D:
-	var mesh_instance := MeshInstance3D.new()
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = sz
-	mesh_instance.mesh = box_mesh
-	mesh_instance.position = pos
-	mesh_instance.material_override = AssetRegistry.make_mat(col)
-	if parent == null:
-		add_child(mesh_instance)
-	else:
-		parent.add_child(mesh_instance)
-	return mesh_instance
+    var mesh_instance := MeshInstance3D.new()
+    var box_mesh := BoxMesh.new()
+    box_mesh.size = sz
+    mesh_instance.mesh = box_mesh
+    mesh_instance.position = pos
+    mesh_instance.material_override = AssetRegistry.make_mat(col)
+    if parent == null:
+        add_child(mesh_instance)
+    else:
+        parent.add_child(mesh_instance)
+    return mesh_instance
 
 func _label3d(parent: Node3D, value: String, pos: Vector3, size: float = 0.12, color: Color = Color.WHITE) -> void:
-	var label := Label3D.new()
-	label.text = value
-	label.position = pos
-	label.font_size = 48
-	label.pixel_size = size / 48.0
-	label.modulate = color
-	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	label.no_depth_test = false
-	parent.add_child(label)
+    var label := Label3D.new()
+    label.text = value
+    label.position = pos
+    label.font_size = 48
+    label.pixel_size = size / 48.0
+    label.modulate = color
+    label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+    label.no_depth_test = false
+    parent.add_child(label)
 
 func _build_city_roads() -> void:
-	var snow_color := Color(0.79, 0.84, 0.88)
-	var asphalt := Color(0.19, 0.21, 0.23)
-	var sidewalk := Color(0.49, 0.52, 0.53)
-	_visual_box(Vector3(960,0.3,680),Vector3(-70,-0.18,45),snow_color)
-	_visual_box(Vector3(640,0.03,11),Vector3(-50,0.005,8.4),asphalt)
-	_visual_box(Vector3(340,0.03,11),Vector3(30,0.005,89.5),asphalt)
-	_visual_box(Vector3(520,0.03,10),Vector3(90,0.005,61.6),asphalt)
-	_visual_box(Vector3(220,0.04,3.6),Vector3(0,0.02,3.4),sidewalk)
-	_visual_box(Vector3(120,0.04,3.4),Vector3(42,0.02,66.2),sidewalk)
-	var brick := Color(0.49,0.51,0.52)
-	var roof := Color(0.27,0.28,0.30)
-	_visual_box(Vector3(7.8,12.5,16.8),Vector3(30.9,6.25,75.6),brick)
-	_visual_box(Vector3(7.4,12.5,16.8),Vector3(53.3,6.25,75.6),brick)
-	_visual_box(Vector3(13,0.14,10),Vector3(42,12.82,79),roof)
-	_visual_box(Vector3(13.1,0.06,10.1),Vector3(42,12.92,79),snow_color)
-	for i in range(10):
-		var tree := AssetRegistry.instantiate_model("tree.glb", self)
-		if tree != null:
-			var x := -72.0 + float(i) * 31.0
-			tree.position = Vector3(x, 0.0, -8.0 if i % 2 == 0 else 25.0)
-			tree.scale = Vector3.ONE * (0.8 + float(i % 3) * 0.18)
-	for i in range(8):
-		var bush := AssetRegistry.instantiate_model("bush.glb", self)
-		if bush != null:
-			bush.position = Vector3(-40.0 + float(i) * 28.0, 0.0, 17.0)
-	var car_data := [
-		{"model":"vaz2101.glb","pos":Vector3(26.0,0.0,13.4),"rot":PI},
-		{"model":"vaz2107.glb","pos":Vector3(-18.0,0.0,3.1),"rot":0.0},
-		{"model":"bmw733i.glb","pos":Vector3(34.0,0.0,3.0),"rot":PI}
-	]
-	for car in car_data:
-		var vehicle := AssetRegistry.instantiate_model(str(car.model), self)
-		if vehicle != null:
-			vehicle.position = car.pos
-			vehicle.rotation.y = float(car.rot)
+    var snow_color := Color(0.79, 0.84, 0.88)
+    var asphalt := Color(0.19, 0.21, 0.23)
+    var sidewalk := Color(0.49, 0.52, 0.53)
+    _visual_box(Vector3(960,0.3,680),Vector3(-70,-0.18,45),snow_color)
+    _visual_box(Vector3(640,0.03,11),Vector3(-50,0.005,8.4),asphalt)
+    _visual_box(Vector3(340,0.03,11),Vector3(30,0.005,89.5),asphalt)
+    _visual_box(Vector3(520,0.03,10),Vector3(90,0.005,61.6),asphalt)
+    _visual_box(Vector3(220,0.04,3.6),Vector3(0,0.02,3.4),sidewalk)
+    _visual_box(Vector3(120,0.04,3.4),Vector3(42,0.02,66.2),sidewalk)
+    var brick := Color(0.49,0.51,0.52)
+    var roof := Color(0.27,0.28,0.30)
+    _visual_box(Vector3(7.8,12.5,16.8),Vector3(30.9,6.25,75.6),brick)
+    _visual_box(Vector3(7.4,12.5,16.8),Vector3(53.3,6.25,75.6),brick)
+    _visual_box(Vector3(13,0.14,10),Vector3(42,12.82,79),roof)
+    _visual_box(Vector3(13.1,0.06,10.1),Vector3(42,12.92,79),snow_color)
+    for i in range(10):
+        var tree := AssetRegistry.instantiate_model("tree.glb", self)
+        if tree != null:
+            var x := -72.0 + float(i) * 31.0
+            tree.position = Vector3(x, 0.0, -8.0 if i % 2 == 0 else 25.0)
+            tree.scale = Vector3.ONE * (0.8 + float(i % 3) * 0.18)
+    for i in range(8):
+        var bush := AssetRegistry.instantiate_model("bush.glb", self)
+        if bush != null:
+            bush.position = Vector3(-40.0 + float(i) * 28.0, 0.0, 17.0)
+    var car_data := [
+        {"model":"vaz2101.glb","pos":Vector3(26.0,0.0,13.4),"rot":PI},
+        {"model":"vaz2107.glb","pos":Vector3(-18.0,0.0,3.1),"rot":0.0},
+        {"model":"bmw733i.glb","pos":Vector3(34.0,0.0,3.0),"rot":PI}
+    ]
+    for car in car_data:
+        var vehicle := AssetRegistry.instantiate_model(str(car.model), self)
+        if vehicle != null:
+            vehicle.position = car.pos
+            vehicle.rotation.y = float(car.rot)
 
 func _build_kiosk() -> void:
-	var root := Node3D.new()
-	root.name = "Киоск Союзпечать"
-	add_child(root)
-	var outer := Color(0.09,0.26,0.45)
-	var inner := Color(0.72,0.68,0.58)
-	var floor_color := Color(0.40,0.31,0.21)
-	var metal := Color(0.53,0.55,0.56)
-	_visual_box(Vector3(3.0,0.04,2.4),Vector3(0,0.02,0),floor_color,root)
-	_visual_box(Vector3(1.9,2.5,0.06),Vector3(-0.55,1.25,-1.2),outer,root)
-	_visual_box(Vector3(0.3,2.5,0.06),Vector3(1.35,1.25,-1.2),outer,root)
-	_visual_box(Vector3(0.06,2.5,2.4),Vector3(-1.5,1.25,0),outer,root)
-	_visual_box(Vector3(0.06,2.5,2.4),Vector3(1.5,1.25,0),outer,root)
-	_visual_box(Vector3(3.0,1.0,0.06),Vector3(0,0.5,1.2),inner,root)
-	_visual_box(Vector3(3.0,0.36,0.06),Vector3(0,2.32,1.2),outer,root)
-	_visual_box(Vector3(3.42,0.1,2.85),Vector3(0,2.55,0.08),metal,root)
-	_visual_box(Vector3(3.44,0.06,2.86),Vector3(0,2.63,0.08),Color(0.93,0.96,1.0),root)
-	for i in range(8):
-		var stripe := outer if i % 2 == 0 else Color(0.94,0.93,0.88)
-		_visual_box(Vector3(0.31,1.75,0.02),Vector3(-1.36 + float(i)*0.39,1.58,-1.24),stripe,root)
-	_visual_box(Vector3(2.9,0.1,0.52),Vector3(0,1.0,1.06),Color(0.44,0.29,0.16),root)
-	_visual_box(Vector3(0.92,0.33,0.012),Vector3(0,1.19,1.23),Color(0.60,0.74,0.80),root)
-	_visual_box(Vector3(0.8,2.04,0.05),Vector3(0.8,1.02,-1.21),Color(0.35,0.29,0.20),root)
-	_visual_box(Vector3(1.78,0.30,0.08),Vector3(0,2.9,0.7),Color(0.08,0.26,0.46),root)
-	_label3d(root,"СОЮЗПЕЧАТЬ",Vector3(0,2.88,0.76),0.14,Color(0.98,0.97,0.93))
-	_label3d(root,"ЛАРЁК · 24 ЧАСА",Vector3(0,3.05,1.23),0.10,Color(1.0,0.22,0.60))
-	var radio := AssetRegistry.instantiate_model("radio.glb", root)
-	if radio != null:
-		radio.position = Vector3(-0.85,1.2,-0.5)
+    var root := Node3D.new()
+    root.name = "Киоск Союзпечать"
+    add_child(root)
+    var outer := Color(0.09,0.26,0.45)
+    var inner := Color(0.72,0.68,0.58)
+    var floor_color := Color(0.40,0.31,0.21)
+    var metal := Color(0.53,0.55,0.56)
+    _visual_box(Vector3(3.0,0.04,2.4),Vector3(0,0.02,0),floor_color,root)
+    _visual_box(Vector3(1.9,2.5,0.06),Vector3(-0.55,1.25,-1.2),outer,root)
+    _visual_box(Vector3(0.3,2.5,0.06),Vector3(1.35,1.25,-1.2),outer,root)
+    _visual_box(Vector3(0.06,2.5,2.4),Vector3(-1.5,1.25,0),outer,root)
+    _visual_box(Vector3(0.06,2.5,2.4),Vector3(1.5,1.25,0),outer,root)
+    _visual_box(Vector3(3.0,1.0,0.06),Vector3(0,0.5,1.2),inner,root)
+    _visual_box(Vector3(3.0,0.36,0.06),Vector3(0,2.32,1.2),outer,root)
+    _visual_box(Vector3(3.42,0.1,2.85),Vector3(0,2.55,0.08),metal,root)
+    _visual_box(Vector3(3.44,0.06,2.86),Vector3(0,2.63,0.08),Color(0.93,0.96,1.0),root)
+    for i in range(8):
+        var stripe := outer if i % 2 == 0 else Color(0.94,0.93,0.88)
+        _visual_box(Vector3(0.31,1.75,0.02),Vector3(-1.36 + float(i)*0.39,1.58,-1.24),stripe,root)
+    _visual_box(Vector3(2.9,0.1,0.52),Vector3(0,1.0,1.06),Color(0.44,0.29,0.16),root)
+    _visual_box(Vector3(0.92,0.33,0.012),Vector3(0,1.19,1.23),Color(0.60,0.74,0.80),root)
+    _visual_box(Vector3(0.8,2.04,0.05),Vector3(0.8,1.02,-1.21),Color(0.35,0.29,0.20),root)
+    _visual_box(Vector3(1.78,0.30,0.08),Vector3(0,2.9,0.7),Color(0.08,0.26,0.46),root)
+    _label3d(root,"СОЮЗПЕЧАТЬ",Vector3(0,2.88,0.76),0.14,Color(0.98,0.97,0.93))
+    _label3d(root,"ЛАРЁК · 24 ЧАСА",Vector3(0,3.05,1.23),0.10,Color(1.0,0.22,0.60))
+    var radio := AssetRegistry.instantiate_model("radio.glb", root)
+    if radio != null:
+        radio.position = Vector3(-0.85,1.2,-0.5)
 func _build_entrance() -> void:
-	var panel := Color(0.49,0.51,0.52)
-	var steel := Color(0.55,0.58,0.59)
-	var dark := Color(0.12,0.13,0.15)
-	_visual_box(Vector3(1.4,5.65,0.28),Vector3(35.5,2.82,74.1),panel)
-	_visual_box(Vector3(3.75,5.65,0.28),Vector3(39.33,2.82,74.1),panel)
-	_visual_box(Vector3(3.55,0.22,1.85),Vector3(36.825,2.96,73.18),panel)
-	_visual_box(Vector3(0.34,2.16,0.06),Vector3(36.37,1.08,74.1),steel)
-	_visual_box(Vector3(0.91,2.16,0.06),Vector3(36.995,1.08,74.1),steel)
-	_visual_box(Vector3(1.25,0.56,0.08),Vector3(36.825,2.46,74.1),dark)
-	_visual_box(Vector3(0.16,0.24,0.05),Vector3(38.1,1.5,73.92),Color(0.24,0.26,0.28))
-	_label3d(self,"ВИЗИТ · 1992",Vector3(38.1,1.68,73.88),0.04,Color(0.94,0.90,0.78))
-	_visual_box(Vector3(0.12,0.14,0.03),Vector3(35.9,1.2,73.92),Color(0.72,0.14,0.11))
-	_label3d(self,"ВЫХОД",Vector3(35.9,1.4,73.88),0.04,Color(0.95,0.94,0.90))
+    var panel := Color(0.49,0.51,0.52)
+    var steel := Color(0.55,0.58,0.59)
+    var dark := Color(0.12,0.13,0.15)
+    _visual_box(Vector3(1.4,5.65,0.28),Vector3(35.5,2.82,74.1),panel)
+    _visual_box(Vector3(3.75,5.65,0.28),Vector3(39.33,2.82,74.1),panel)
+    _visual_box(Vector3(3.55,0.22,1.85),Vector3(36.825,2.96,73.18),panel)
+    _visual_box(Vector3(0.34,2.16,0.06),Vector3(36.37,1.08,74.1),steel)
+    _visual_box(Vector3(0.91,2.16,0.06),Vector3(36.995,1.08,74.1),steel)
+    _visual_box(Vector3(1.25,0.56,0.08),Vector3(36.825,2.46,74.1),dark)
+    _visual_box(Vector3(0.16,0.24,0.05),Vector3(38.1,1.5,73.92),Color(0.24,0.26,0.28))
+    _label3d(self,"ВИЗИТ · 1992",Vector3(38.1,1.68,73.88),0.04,Color(0.94,0.90,0.78))
+    _visual_box(Vector3(0.12,0.14,0.03),Vector3(35.9,1.2,73.92),Color(0.72,0.14,0.11))
+    _label3d(self,"ВЫХОД",Vector3(35.9,1.4,73.88),0.04,Color(0.95,0.94,0.90))
 
 func _build_apartment_interior() -> void:
-	var wall := Color(0.74,0.69,0.59)
-	var tile := Color(0.55,0.72,0.79)
-	var paint := Color(0.62,0.66,0.63)
-	_visual_box(Vector3(8.4,0.1,9.6),Vector3(45.4,2.55,78.9),Color(0.46,0.32,0.20))
-	_visual_box(Vector3(8.4,0.1,9.6),Vector3(45.4,5.6,78.9),paint)
-	_visual_box(Vector3(0.14,3.0,9.4),Vector3(44.1,4.1,78.9),wall)
-	_visual_box(Vector3(0.14,3.0,9.4),Vector3(49.6,4.1,78.9),wall)
-	_visual_box(Vector3(0.14,3.0,3.8),Vector3(42.9,4.1,75.9),tile)
-	_visual_box(Vector3(8.4,3.0,0.14),Vector3(45.4,4.1,83.75),wall)
-	_visual_box(Vector3(8.4,3.0,0.14),Vector3(45.4,4.1,74.15),wall)
-	_visual_box(Vector3(0.58,0.9,0.58),Vector3(41.62,3.05,77.1),Color(0.82,0.82,0.78))
-	_visual_box(Vector3(1.3,0.8,0.8),Vector3(43.2,3.0,76.5),Color(0.52,0.34,0.18))
-	_visual_box(Vector3(1.3,0.5,2.0),Vector3(47.9,2.85,81.6),Color(0.52,0.46,0.40))
-	_visual_box(Vector3(1.2,0.76,0.62),Vector3(48.4,2.98,74.9),Color(0.44,0.26,0.14))
-	_visual_box(Vector3(3.2,0.02,2.4),Vector3(46.9,2.62,78.4),Color(0.52,0.20,0.18))
-	var chair := AssetRegistry.instantiate_model("chair.glb", self)
-	if chair != null:
-		chair.position = Vector3(47.2,2.6,75.6)
-	var old_chair := AssetRegistry.instantiate_model("chair_old.glb", self)
-	if old_chair != null:
-		old_chair.position = Vector3(48.2,2.6,80.8)
+    var wall := Color(0.74,0.69,0.59)
+    var tile := Color(0.55,0.72,0.79)
+    var paint := Color(0.62,0.66,0.63)
+    _visual_box(Vector3(8.4,0.1,9.6),Vector3(45.4,2.55,78.9),Color(0.46,0.32,0.20))
+    _visual_box(Vector3(8.4,0.1,9.6),Vector3(45.4,5.6,78.9),paint)
+    _visual_box(Vector3(0.14,3.0,9.4),Vector3(44.1,4.1,78.9),wall)
+    _visual_box(Vector3(0.14,3.0,9.4),Vector3(49.6,4.1,78.9),wall)
+    _visual_box(Vector3(0.14,3.0,3.8),Vector3(42.9,4.1,75.9),tile)
+    _visual_box(Vector3(8.4,3.0,0.14),Vector3(45.4,4.1,83.75),wall)
+    _visual_box(Vector3(8.4,3.0,0.14),Vector3(45.4,4.1,74.15),wall)
+    _visual_box(Vector3(0.58,0.9,0.58),Vector3(41.62,3.05,77.1),Color(0.82,0.82,0.78))
+    _visual_box(Vector3(1.3,0.8,0.8),Vector3(43.2,3.0,76.5),Color(0.52,0.34,0.18))
+    _visual_box(Vector3(1.3,0.5,2.0),Vector3(47.9,2.85,81.6),Color(0.52,0.46,0.40))
+    _visual_box(Vector3(1.2,0.76,0.62),Vector3(48.4,2.98,74.9),Color(0.44,0.26,0.14))
+    _visual_box(Vector3(3.2,0.02,2.4),Vector3(46.9,2.62,78.4),Color(0.52,0.20,0.18))
+    var chair := AssetRegistry.instantiate_model("chair.glb", self)
+    if chair != null:
+        chair.position = Vector3(47.2,2.6,75.6)
+    var old_chair := AssetRegistry.instantiate_model("chair_old.glb", self)
+    if old_chair != null:
+        old_chair.position = Vector3(48.2,2.6,80.8)
 
 func _build_fridge() -> void:
-\tvar actor := load("res://scripts/world/fridge_actor.gd").new()
-\tactor.position = Vector3(42.1, 2.6, 76.2)
-\tvar collider := CollisionShape3D.new()
-\tvar collider_shape := BoxShape3D.new()
-\tcollider_shape.size = Vector3(0.72, 1.42, 0.66)
-\tcollider.position.y = 0.71
-\tcollider.shape = collider_shape
-\tactor.add_child(collider)
-\t_visual_box(Vector3(0.64,1.32,0.07),Vector3(0,0.69,-0.245),Color(0.66,0.68,0.67),actor)
-	_visual_box(Vector3(0.07,1.32,0.56),Vector3(-0.285,0.69,0),Color(0.66,0.68,0.67),actor)
-	_visual_box(Vector3(0.07,1.32,0.56),Vector3(0.285,0.69,0),Color(0.66,0.68,0.67),actor)
-\t_visual_box(Vector3(0.52,0.10,0.48),Vector3(0,1.34,0),Color(0.53,0.55,0.55),actor)
-\t_visual_box(Vector3(0.50,0.06,0.46),Vector3(0,0.08,0),Color(0.46,0.48,0.48),actor)
-\t_fridge_door_pivot = Node3D.new()
-\t_fridge_door_pivot.position = Vector3(0.32,0.0,0.29)
-\tactor.add_child(_fridge_door_pivot)
-\t_visual_box(Vector3(0.64,1.30,0.13),Vector3(-0.32,0.69,0),Color(0.78,0.80,0.79),_fridge_door_pivot)
-\t_visual_box(Vector3(0.54,0.06,0.02),Vector3(-0.32,1.18,0.075),Color(0.55,0.58,0.57),_fridge_door_pivot)
-\t_visual_box(Vector3(0.035,0.42,0.045),Vector3(-0.08,0.70,0.09),Color(0.28,0.30,0.30),_fridge_door_pivot)
-\t_visual_box(Vector3(0.035,0.42,0.045),Vector3(-0.08,1.05,0.09),Color(0.28,0.30,0.30),_fridge_door_pivot)
-\t_visual_box(Vector3(0.12,0.025,0.035),Vector3(-0.08,0.87,0.10),Color(0.24,0.25,0.25),_fridge_door_pivot)
-\t_fridge_freezer_pivot = Node3D.new()
-\t_fridge_freezer_pivot.position = Vector3(0.32,1.02,0.31)
-\tactor.add_child(_fridge_freezer_pivot)
-\t_visual_box(Vector3(0.62,0.28,0.10),Vector3(-0.31,0.14,0),Color(0.73,0.75,0.74),_fridge_freezer_pivot)
-\t_visual_box(Vector3(0.08,0.025,0.035),Vector3(-0.10,0.14,0.07),Color(0.30,0.31,0.31),_fridge_freezer_pivot)
-\t_visual_box(Vector3(0.50,0.02,0.42),Vector3(0,0.42,0.0),Color(0.88,0.89,0.87),actor)
-\t_visual_box(Vector3(0.50,0.02,0.42),Vector3(0,0.75,0.0),Color(0.88,0.89,0.87),actor)
-\t_visual_box(Vector3(0.50,0.02,0.42),Vector3(0,1.05,0.0),Color(0.88,0.89,0.87),actor)
-\t_label3d(actor,"ЗИЛ · МОСКВА",Vector3(0,1.02,0.30),0.065,Color(0.22,0.24,0.24))
-\t_fridge_light = OmniLight3D.new()
-\t_fridge_light.position = Vector3(0,1.0,0.20)
-\t_fridge_light.light_color = Color(1.0,0.88,0.64)
-\t_fridge_light.light_energy = 0.8
-\t_fridge_light.omni_range = 1.6
-\t_fridge_light.visible = false
-\tactor.add_child(_fridge_light)
-\tactor.requested.connect(_toggle_fridge)
-\tadd_child(actor)
+    var actor := load("res://scripts/world/fridge_actor.gd").new()
+    actor.position = Vector3(42.1, 2.6, 76.2)
+    var collider := CollisionShape3D.new()
+    var collider_shape := BoxShape3D.new()
+    collider_shape.size = Vector3(0.72, 1.42, 0.66)
+    collider.position.y = 0.71
+    collider.shape = collider_shape
+    actor.add_child(collider)
+    _visual_box(Vector3(0.64,1.32,0.07),Vector3(0,0.69,-0.245),Color(0.66,0.68,0.67),actor)
+    _visual_box(Vector3(0.07,1.32,0.56),Vector3(-0.285,0.69,0),Color(0.66,0.68,0.67),actor)
+    _visual_box(Vector3(0.07,1.32,0.56),Vector3(0.285,0.69,0),Color(0.66,0.68,0.67),actor)
+    _visual_box(Vector3(0.52,0.10,0.48),Vector3(0,1.34,0),Color(0.53,0.55,0.55),actor)
+    _visual_box(Vector3(0.50,0.06,0.46),Vector3(0,0.08,0),Color(0.46,0.48,0.48),actor)
+    _fridge_door_pivot = Node3D.new()
+    _fridge_door_pivot.position = Vector3(0.32,0.0,0.29)
+    actor.add_child(_fridge_door_pivot)
+    _visual_box(Vector3(0.64,1.30,0.13),Vector3(-0.32,0.69,0),Color(0.78,0.80,0.79),_fridge_door_pivot)
+    _visual_box(Vector3(0.54,0.06,0.02),Vector3(-0.32,1.18,0.075),Color(0.55,0.58,0.57),_fridge_door_pivot)
+    _visual_box(Vector3(0.035,0.42,0.045),Vector3(-0.08,0.70,0.09),Color(0.28,0.30,0.30),_fridge_door_pivot)
+    _visual_box(Vector3(0.035,0.42,0.045),Vector3(-0.08,1.05,0.09),Color(0.28,0.30,0.30),_fridge_door_pivot)
+    _visual_box(Vector3(0.12,0.025,0.035),Vector3(-0.08,0.87,0.10),Color(0.24,0.25,0.25),_fridge_door_pivot)
+    _fridge_freezer_pivot = Node3D.new()
+    _fridge_freezer_pivot.position = Vector3(0.32,1.02,0.31)
+    actor.add_child(_fridge_freezer_pivot)
+    _visual_box(Vector3(0.62,0.28,0.10),Vector3(-0.31,0.14,0),Color(0.73,0.75,0.74),_fridge_freezer_pivot)
+    _visual_box(Vector3(0.08,0.025,0.035),Vector3(-0.10,0.14,0.07),Color(0.30,0.31,0.31),_fridge_freezer_pivot)
+    _visual_box(Vector3(0.50,0.02,0.42),Vector3(0,0.42,0.0),Color(0.88,0.89,0.87),actor)
+    _visual_box(Vector3(0.50,0.02,0.42),Vector3(0,0.75,0.0),Color(0.88,0.89,0.87),actor)
+    _visual_box(Vector3(0.50,0.02,0.42),Vector3(0,1.05,0.0),Color(0.88,0.89,0.87),actor)
+    _label3d(actor,"ЗИЛ · МОСКВА",Vector3(0,1.02,0.30),0.065,Color(0.22,0.24,0.24))
+    _fridge_light = OmniLight3D.new()
+    _fridge_light.position = Vector3(0,1.0,0.20)
+    _fridge_light.light_color = Color(1.0,0.88,0.64)
+    _fridge_light.light_energy = 0.8
+    _fridge_light.omni_range = 1.6
+    _fridge_light.visible = false
+    actor.add_child(_fridge_light)
+    actor.requested.connect(_toggle_fridge)
+    add_child(actor)
 
 func _toggle_fridge() -> void:
-\tvar opened: bool = GameState.fridge.toggle_door()
-\tGameState.notify("Холодильник ЗИЛ: " + ("открыт" if opened else "закрыт") + " · %.1f °C" % GameState.fridge.chamber_temp, 2.0)
+    var opened: bool = GameState.fridge.toggle_door()
+    GameState.notify("Холодильник ЗИЛ: " + ("открыт" if opened else "закрыт") + " · %.1f °C" % GameState.fridge.chamber_temp, 2.0)
 
 func _build_world() -> void:
-\tadd_child(_box(Vector3(1000, 1, 720), Vector3(0, -0.5, 0), Color(0.76, 0.78, 0.81)))
-\t_build_city_roads()
-\t_build_kiosk()
-\t_build_entrance()
-\t_build_apartment_interior()
-\t_build_fridge()
-\tadd_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
-\tvar apt := AssetRegistry.instantiate_model("apartment.glb", self)
-\tif apt != null:
-\t\tapt.position = Vector3(45.4, 2.6, 79.0)
-\tvar tv := AssetRegistry.instantiate_model("rubin.glb", self)
-\tif tv != null:
-\t\ttv.position = Vector3(44.63, 3.45, 75.75)
-\tvar rad := AssetRegistry.instantiate_model("radio.glb", self)
-\tif rad != null:
-\t\trad.position = Vector3(48.55, 3.42, 76.40)
-\tvar phone := AssetRegistry.instantiate_model("phone.glb", self)
-\tif phone != null:
-\t\tphone.position = Vector3(47.95, 3.50, 82.30)
-\tvar alarm := AssetRegistry.instantiate_model("vityaz.glb", self)
-\tif alarm != null:
-\t\talarm.position = Vector3(48.10, 3.38, 76.40)
-\tvar kl := OmniLight3D.new()
-\tkl.position = Vector3(0, 2.45, 1.6)
-\tkl.light_color = Color(1.0, 0.90, 0.65)
-\tkl.light_energy = 2.4
-\tkl.omni_range = 12.0
-\tadd_child(kl)
-\tvar stop_data := [
-\t\t{"id":"kiosk","x":8.0,"z":3.55,"rot":-PI/2.0},
-\t\t{"id":"factory","x":219.0,"z":-0.85,"rot":-PI/2.0},
-\t\t{"id":"bakery_return","x":174.55,"z":29.6,"rot":PI},
-\t\t{"id":"sizo","x":55.45,"z":89.5,"rot":0.0},
-\t\t{"id":"rovd","x":-30.0,"z":66.5,"rot":PI/2.0},
-\t\t{"id":"kiosk_return","x":21.0,"z":66.5,"rot":PI/2.0},
-\t\t{"id":"lvz_return","x":68.55,"z":46.5,"rot":PI},
-\t\t{"id":"garages","x":36.0,"z":3.55,"rot":-PI/2.0}
-\t]
-\tfor stop_info in stop_data:
-\t\tvar shelter := AssetRegistry.instantiate_model("busstop.glb", self)
-\t\tif shelter != null:
-\t\t\tshelter.position = Vector3(float(stop_info.x), 0.0, float(stop_info.z))
-\t\t\tshelter.rotation.y = float(stop_info.rot)
-\t_build_bus_route()
-\t_spawn_npcs()
+    add_child(_box(Vector3(1000, 1, 720), Vector3(0, -0.5, 0), Color(0.76, 0.78, 0.81)))
+    _build_city_roads()
+    _build_kiosk()
+    _build_entrance()
+    _build_apartment_interior()
+    _build_fridge()
+    add_child(_box(Vector3(7.6, 0.2, 6.4), Vector3(42.8, 2.5, 77.2), Color(0.48, 0.36, 0.25)))
+    var apt := AssetRegistry.instantiate_model("apartment.glb", self)
+    if apt != null:
+        apt.position = Vector3(45.4, 2.6, 79.0)
+    var tv := AssetRegistry.instantiate_model("rubin.glb", self)
+    if tv != null:
+        tv.position = Vector3(44.63, 3.45, 75.75)
+    var rad := AssetRegistry.instantiate_model("radio.glb", self)
+    if rad != null:
+        rad.position = Vector3(48.55, 3.42, 76.40)
+    var phone := AssetRegistry.instantiate_model("phone.glb", self)
+    if phone != null:
+        phone.position = Vector3(47.95, 3.50, 82.30)
+    var alarm := AssetRegistry.instantiate_model("vityaz.glb", self)
+    if alarm != null:
+        alarm.position = Vector3(48.10, 3.38, 76.40)
+    var kl := OmniLight3D.new()
+    kl.position = Vector3(0, 2.45, 1.6)
+    kl.light_color = Color(1.0, 0.90, 0.65)
+    kl.light_energy = 2.4
+    kl.omni_range = 12.0
+    add_child(kl)
+    var stop_data := [
+        {"id":"kiosk","x":8.0,"z":3.55,"rot":-PI/2.0},
+        {"id":"factory","x":219.0,"z":-0.85,"rot":-PI/2.0},
+        {"id":"bakery_return","x":174.55,"z":29.6,"rot":PI},
+        {"id":"sizo","x":55.45,"z":89.5,"rot":0.0},
+        {"id":"rovd","x":-30.0,"z":66.5,"rot":PI/2.0},
+        {"id":"kiosk_return","x":21.0,"z":66.5,"rot":PI/2.0},
+        {"id":"lvz_return","x":68.55,"z":46.5,"rot":PI},
+        {"id":"garages","x":36.0,"z":3.55,"rot":-PI/2.0}
+    ]
+    for stop_info in stop_data:
+        var shelter := AssetRegistry.instantiate_model("busstop.glb", self)
+        if shelter != null:
+            shelter.position = Vector3(float(stop_info.x), 0.0, float(stop_info.z))
+            shelter.rotation.y = float(stop_info.rot)
+    _build_bus_route()
+    _spawn_npcs()
 
 func _spawn_npcs() -> void:
-	var roster := [
-		{"id":"Anna","name":"Анна","dialog":"dialog_Anna","model":"npc_x_woman_w1.glb","x":8.0,"z":12.0,"route":[Vector3(8,0,12),Vector3(12,0,8.4)]},
-		{"id":"Galina","name":"Галина","dialog":"dialog_Galina","model":"npc_x_woman_w2.glb","x":203.0,"z":-28.6},
-		{"id":"Elena","name":"Елена","dialog":"dialog_Elena","model":"npc_x_woman_w3.glb","x":159.8,"z":29.8},
-		{"id":"Irina","name":"Ирина","dialog":"dialog_Irina","model":"npc_x_girl_w1.glb","x":21.0,"z":64.0},
-		{"id":"lvz_petrovich","name":"Петрович","dialog":"factory_lvz","model":"npc_x_man_w1.glb","x":63.6,"z":46.5},
-		{"id":"fw_meat_1","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"steelworker.glb","x":219.0,"z":3.4},
-		{"id":"fw_meat_2","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w2.glb","x":214.0,"z":5.0},
-		{"id":"fw_meat_3","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w3.glb","x":224.0,"z":4.0},
-		{"id":"fw_meat_4","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w1.glb","x":226.0,"z":-2.0},
-		{"id":"fw_bread_1","name":"Рабочий хлебозавода","dialog":"factory_bread","model":"npc_x_man_w2.glb","x":169.6,"z":30.8},
-		{"id":"fw_bread_2","name":"Рабочий хлебозавода","dialog":"factory_bread","model":"npc_x_man_w3.glb","x":175.0,"z":35.0},
-		{"id":"fw_lvz_1","name":"Рабочий ЛВЗ","dialog":"factory_lvz","model":"npc_x_man_w1.glb","x":63.6,"z":50.0},
-		{"id":"fw_lvz_2","name":"Рабочий ЛВЗ","dialog":"factory_lvz","model":"npc_x_man_w2.glb","x":68.5,"z":46.5},
-		{"id":"mihalych","name":"Михалыч","dialog":"reg_mihalych","model":"npc_x_grandpa_w1.glb","x":36.0,"z":8.0},
-		{"id":"olya","name":"Оля","dialog":"reg_olya","model":"npc_x_woman_w1.glb","x":10.0,"z":14.0},
-		{"id":"serega","name":"Серёга","dialog":"reg_serega","model":"npc_x_man_w2.glb","x":4.0,"z":14.0},
-		{"id":"nyura","name":"Нюра","dialog":"reg_nyura","model":"npc_x_grandma_w1.glb","x":12.0,"z":10.0,"route":[Vector3(12,0,10),Vector3(4,0,14)]},
-		{"id":"marat","name":"Марат","dialog":"dialog_marat","model":"npc_x_marat.glb","x":36.0,"z":4.0}
-	]
-	for info in roster:
-		var actor := NpcActor.new()
-		var route: Array[Vector3] = []
-		for p in info.get("route", []):
-			route.append(p)
-		actor.configure(str(info.id), str(info.name), str(info.dialog), str(info.model), route)
-		actor.position = Vector3(float(info.x), 0.0, float(info.z))
-		actor.spoken.connect(_on_npc_spoken)
-		add_child(actor)
-		_npc_actors.append(actor)
+    var roster := [
+        {"id":"Anna","name":"Анна","dialog":"dialog_Anna","model":"npc_x_woman_w1.glb","x":8.0,"z":12.0,"route":[Vector3(8,0,12),Vector3(12,0,8.4)]},
+        {"id":"Galina","name":"Галина","dialog":"dialog_Galina","model":"npc_x_woman_w2.glb","x":203.0,"z":-28.6},
+        {"id":"Elena","name":"Елена","dialog":"dialog_Elena","model":"npc_x_woman_w3.glb","x":159.8,"z":29.8},
+        {"id":"Irina","name":"Ирина","dialog":"dialog_Irina","model":"npc_x_girl_w1.glb","x":21.0,"z":64.0},
+        {"id":"lvz_petrovich","name":"Петрович","dialog":"factory_lvz","model":"npc_x_man_w1.glb","x":63.6,"z":46.5},
+        {"id":"fw_meat_1","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"steelworker.glb","x":219.0,"z":3.4},
+        {"id":"fw_meat_2","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w2.glb","x":214.0,"z":5.0},
+        {"id":"fw_meat_3","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w3.glb","x":224.0,"z":4.0},
+        {"id":"fw_meat_4","name":"Рабочий мясокомбината","dialog":"factory_meat","model":"npc_x_man_w1.glb","x":226.0,"z":-2.0},
+        {"id":"fw_bread_1","name":"Рабочий хлебозавода","dialog":"factory_bread","model":"npc_x_man_w2.glb","x":169.6,"z":30.8},
+        {"id":"fw_bread_2","name":"Рабочий хлебозавода","dialog":"factory_bread","model":"npc_x_man_w3.glb","x":175.0,"z":35.0},
+        {"id":"fw_lvz_1","name":"Рабочий ЛВЗ","dialog":"factory_lvz","model":"npc_x_man_w1.glb","x":63.6,"z":50.0},
+        {"id":"fw_lvz_2","name":"Рабочий ЛВЗ","dialog":"factory_lvz","model":"npc_x_man_w2.glb","x":68.5,"z":46.5},
+        {"id":"mihalych","name":"Михалыч","dialog":"reg_mihalych","model":"npc_x_grandpa_w1.glb","x":36.0,"z":8.0},
+        {"id":"olya","name":"Оля","dialog":"reg_olya","model":"npc_x_woman_w1.glb","x":10.0,"z":14.0},
+        {"id":"serega","name":"Серёга","dialog":"reg_serega","model":"npc_x_man_w2.glb","x":4.0,"z":14.0},
+        {"id":"nyura","name":"Нюра","dialog":"reg_nyura","model":"npc_x_grandma_w1.glb","x":12.0,"z":10.0,"route":[Vector3(12,0,10),Vector3(4,0,14)]},
+        {"id":"marat","name":"Марат","dialog":"dialog_marat","model":"npc_x_marat.glb","x":36.0,"z":4.0}
+    ]
+    for info in roster:
+        var actor := NpcActor.new()
+        var route: Array[Vector3] = []
+        for p in info.get("route", []):
+            route.append(p)
+        actor.configure(str(info.id), str(info.name), str(info.dialog), str(info.model), route)
+        actor.position = Vector3(float(info.x), 0.0, float(info.z))
+        actor.spoken.connect(_on_npc_spoken)
+        add_child(actor)
+        _npc_actors.append(actor)
 
 func _on_npc_spoken(npc_name: String, dialogue_id: String, line: String) -> void:
-	_dialog_name.text = npc_name + " · " + dialogue_id
-	_dialog_text.text = "«" + line + "»"
-	_dialog_box.visible = true
+    _dialog_name.text = npc_name + " · " + dialogue_id
+    _dialog_text.text = "«" + line + "»"
+    _dialog_box.visible = true
 
 func _close_dialog() -> void:
-\t_dialog_box.visible = false
+    _dialog_box.visible = false
 
 func _open_kiosk() -> void:
-\t_refresh_kiosk_panel()
-\t_kiosk_panel.visible = true
+    _refresh_kiosk_panel()
+    _kiosk_panel.visible = true
 
 func _close_kiosk() -> void:
-\t_kiosk_panel.visible = false
+    _kiosk_panel.visible = false
 
 func _refresh_kiosk_panel() -> void:
-\tif _kiosk_list == null:
-\t\treturn
-\tfor child in _kiosk_list.get_children():
-\t\tchild.queue_free()
-\t_kiosk_money_lbl.text = "Наличные: %d ₽" % GameState.economy.money
-\tfor raw_id in GoodsCatalog.ALL:
-\t\tvar id := str(raw_id)
-\t\tvar good: Dictionary = GoodsCatalog.ALL[id]
-\t\tvar row := HBoxContainer.new()
-\t\tvar title := Label.new()
-\t\ttitle.text = "%s · остаток %d · закупка %d ₽ · розница %d ₽" % [str(good.name), GameState.economy.quantity(id), GameState.economy.wholesale_price(id), GameState.economy.retail_price(id)]
-\t\ttitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-\t\trow.add_child(title)
-\t\tvar buy_button := Button.new()
-\t\tbuy_button.text = "Закупить +5"
-\t\tbuy_button.pressed.connect(_buy_stock.bind(id))
-\t\trow.add_child(buy_button)
-\t\tvar sell_button := Button.new()
-\t\tsell_button.text = "Продать 1"
-\t\tsell_button.pressed.connect(_sell_stock.bind(id))
-\t\trow.add_child(sell_button)
-\t\t_kiosk_list.add_child(row)
+    if _kiosk_list == null:
+        return
+    for child in _kiosk_list.get_children():
+        child.queue_free()
+    _kiosk_money_lbl.text = "Наличные: %d ₽" % GameState.economy.money
+    for raw_id in GoodsCatalog.ALL:
+        var id := str(raw_id)
+        var good: Dictionary = GoodsCatalog.ALL[id]
+        var row := HBoxContainer.new()
+        var title := Label.new()
+        title.text = "%s · остаток %d · закупка %d ₽ · розница %d ₽" % [str(good.name), GameState.economy.quantity(id), GameState.economy.wholesale_price(id), GameState.economy.retail_price(id)]
+        title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(title)
+        var buy_button := Button.new()
+        buy_button.text = "Закупить +5"
+        buy_button.pressed.connect(_buy_stock.bind(id))
+        row.add_child(buy_button)
+        var sell_button := Button.new()
+        sell_button.text = "Продать 1"
+        sell_button.pressed.connect(_sell_stock.bind(id))
+        row.add_child(sell_button)
+        _kiosk_list.add_child(row)
 
 func _buy_stock(id: String) -> void:
-\tvar result: Dictionary = GameState.economy.restock(id, 5, true)
-\tif not result.ok:
-\t\tGameState.notify("Не удалось закупить товар: " + str(result.reason), 2.0)
-\t\treturn
-\tGameState._sync_economy_state()
-\tGameState.state["money"] = GameState.economy.money
-\tGameState.save_game()
-\tGameState.notify("Закуплено 5 шт. · %s · −%d ₽" % [str(GoodsCatalog.ALL[id].name), int(result.amount)], 2.0)
-\t_refresh_kiosk_panel()
+    var result: Dictionary = GameState.economy.restock(id, 5, true)
+    if not result.ok:
+        GameState.notify("Не удалось закупить товар: " + str(result.reason), 2.0)
+        return
+    GameState._sync_economy_state()
+    GameState.state["money"] = GameState.economy.money
+    GameState.save_game()
+    GameState.notify("Закуплено 5 шт. · %s · −%d ₽" % [str(GoodsCatalog.ALL[id].name), int(result.amount)], 2.0)
+    _refresh_kiosk_panel()
 
 func _sell_stock(id: String) -> void:
-\tvar result: Dictionary = GameState.economy.sell_to_customer(id, 1)
-\tif not result.ok:
-\t\tGameState.notify("Нет товара на складе", 1.5)
-\t\treturn
-\tGameState._sync_economy_state()
-\tGameState.state["money"] = GameState.economy.money
-\tGameState.save_game()
-\tGameState.notify("Продана 1 шт. · %s · +%d ₽" % [str(GoodsCatalog.ALL[id].name), int(result.amount)], 2.0)
-\t_refresh_kiosk_panel()
+    var result: Dictionary = GameState.economy.sell_to_customer(id, 1)
+    if not result.ok:
+        GameState.notify("Нет товара на складе", 1.5)
+        return
+    GameState._sync_economy_state()
+    GameState.state["money"] = GameState.economy.money
+    GameState.save_game()
+    GameState.notify("Продана 1 шт. · %s · +%d ₽" % [str(GoodsCatalog.ALL[id].name), int(result.amount)], 2.0)
+    _refresh_kiosk_panel()
 
 func _build_bus_route() -> void:
-	_bus_path = Path3D.new()
-	var curve := Curve3D.new()
-	curve.closed = true
-	curve.bake_interval = 1.0
-	var route_points := [
-		Vector2(56,8.4),Vector2(34.8,8.4),Vector2(6.8,8.4),Vector2(-74.0,8.4),
-		Vector2(-81.0,8.9),Vector2(-84.4,11.2),Vector2(-85.6,15.0),Vector2(-85.6,46.8),
-		Vector2(-85.6,56.0),Vector2(-84.2,59.8),Vector2(-80.5,61.6),Vector2(-31.2,61.6),
-		Vector2(19.8,61.6),Vector2(40.8,61.6),Vector2(55.0,61.6),Vector2(58.6,63.0),
-		Vector2(60.4,66.5),Vector2(60.4,93.8),Vector2(60.4,96.0),Vector2(61.8,99.0),
-		Vector2(65.5,99.6),Vector2(164.0,99.6),Vector2(168.2,98.2),Vector2(169.6,94.5),
-		Vector2(169.6,30.8),Vector2(169.6,11.5),Vector2(171.0,8.4),Vector2(174.5,7.0),
-		Vector2(236.0,7.0),Vector2(240.5,5.2),Vector2(236.0,3.4),Vector2(219.0,3.4),
-		Vector2(175.0,3.4),Vector2(170.6,4.8),Vector2(167.6,7.5),Vector2(166.4,11.5),
-		Vector2(166.4,55.0),Vector2(165.2,57.6),Vector2(162.0,58.4),Vector2(66.0,58.4),
-		Vector2(64.2,56.6),Vector2(63.6,53.0),Vector2(63.6,46.5),Vector2(63.6,16.0),
-		Vector2(62.2,11.2),Vector2(59.5,9.0)
-	]
-	for p in route_points:
-		curve.add_point(Vector3(p.x, 0.12, p.y))
-	_bus_path.curve = curve
-	add_child(_bus_path)
-	_bus_follow = PathFollow3D.new()
-	_bus_follow.loop = true
-	_bus_follow.rotation_mode = PathFollow3D.ROTATION_Y
-	_bus_follow.progress = 120.0
-	_bus_path.add_child(_bus_follow)
-	_bus = _bus_follow
-	var vehicle := AssetRegistry.instantiate_model("paz652.glb", _bus_follow)
-	if vehicle != null:
-		vehicle.position.y = 0.0
-	var stop_points := [
-		Vector2(6.8,8.4),Vector2(219.0,3.4),Vector2(169.6,30.8),Vector2(60.4,89.5),
-		Vector2(-31.2,61.6),Vector2(19.8,61.6),Vector2(63.6,46.5),Vector2(34.8,8.4)
-	]
-	for p in stop_points:
-		_bus_stop_offsets.append(curve.get_closest_offset(Vector3(p.x, 0.12, p.y)))
-	_bus_stop_offsets.sort()
-	for i in range(_bus_stop_offsets.size()):
-		if _bus_stop_offsets[i] > _bus_follow.progress:
-			_bus_next_stop = i
-			break
+    _bus_path = Path3D.new()
+    var curve := Curve3D.new()
+    curve.closed = true
+    curve.bake_interval = 1.0
+    var route_points := [
+        Vector2(56,8.4),Vector2(34.8,8.4),Vector2(6.8,8.4),Vector2(-74.0,8.4),
+        Vector2(-81.0,8.9),Vector2(-84.4,11.2),Vector2(-85.6,15.0),Vector2(-85.6,46.8),
+        Vector2(-85.6,56.0),Vector2(-84.2,59.8),Vector2(-80.5,61.6),Vector2(-31.2,61.6),
+        Vector2(19.8,61.6),Vector2(40.8,61.6),Vector2(55.0,61.6),Vector2(58.6,63.0),
+        Vector2(60.4,66.5),Vector2(60.4,93.8),Vector2(60.4,96.0),Vector2(61.8,99.0),
+        Vector2(65.5,99.6),Vector2(164.0,99.6),Vector2(168.2,98.2),Vector2(169.6,94.5),
+        Vector2(169.6,30.8),Vector2(169.6,11.5),Vector2(171.0,8.4),Vector2(174.5,7.0),
+        Vector2(236.0,7.0),Vector2(240.5,5.2),Vector2(236.0,3.4),Vector2(219.0,3.4),
+        Vector2(175.0,3.4),Vector2(170.6,4.8),Vector2(167.6,7.5),Vector2(166.4,11.5),
+        Vector2(166.4,55.0),Vector2(165.2,57.6),Vector2(162.0,58.4),Vector2(66.0,58.4),
+        Vector2(64.2,56.6),Vector2(63.6,53.0),Vector2(63.6,46.5),Vector2(63.6,16.0),
+        Vector2(62.2,11.2),Vector2(59.5,9.0)
+    ]
+    for p in route_points:
+        curve.add_point(Vector3(p.x, 0.12, p.y))
+    _bus_path.curve = curve
+    add_child(_bus_path)
+    _bus_follow = PathFollow3D.new()
+    _bus_follow.loop = true
+    _bus_follow.rotation_mode = PathFollow3D.ROTATION_Y
+    _bus_follow.progress = 120.0
+    _bus_path.add_child(_bus_follow)
+    _bus = _bus_follow
+    var vehicle := AssetRegistry.instantiate_model("paz652.glb", _bus_follow)
+    if vehicle != null:
+        vehicle.position.y = 0.0
+    var stop_points := [
+        Vector2(6.8,8.4),Vector2(219.0,3.4),Vector2(169.6,30.8),Vector2(60.4,89.5),
+        Vector2(-31.2,61.6),Vector2(19.8,61.6),Vector2(63.6,46.5),Vector2(34.8,8.4)
+    ]
+    for p in stop_points:
+        _bus_stop_offsets.append(curve.get_closest_offset(Vector3(p.x, 0.12, p.y)))
+    _bus_stop_offsets.sort()
+    for i in range(_bus_stop_offsets.size()):
+        if _bus_stop_offsets[i] > _bus_follow.progress:
+            _bus_next_stop = i
+            break
 
 func _update_bus(delta: float) -> void:
-	if _bus_follow == null or _bus_path == null:
-		return
-	if _bus_wait > 0.0:
-		_bus_wait = maxf(0.0, _bus_wait - delta)
-		return
-	var length := _bus_path.curve.get_baked_length()
-	if length <= 0.0:
-		return
-	var target := _bus_stop_offsets[_bus_next_stop]
-	var distance_to_stop := fposmod(target - _bus_follow.progress, length)
-	if distance_to_stop <= _bus_speed * delta + 0.35:
-		_bus_follow.progress = target
-		_bus_wait = 8.0
-		_bus_next_stop = (_bus_next_stop + 1) % _bus_stop_offsets.size()
-	else:
-		_bus_follow.progress = fposmod(_bus_follow.progress + _bus_speed * delta, length)
+    if _bus_follow == null or _bus_path == null:
+        return
+    if _bus_wait > 0.0:
+        _bus_wait = maxf(0.0, _bus_wait - delta)
+        return
+    var length := _bus_path.curve.get_baked_length()
+    if length <= 0.0:
+        return
+    var target := _bus_stop_offsets[_bus_next_stop]
+    var distance_to_stop := fposmod(target - _bus_follow.progress, length)
+    if distance_to_stop <= _bus_speed * delta + 0.35:
+        _bus_follow.progress = target
+        _bus_wait = 8.0
+        _bus_next_stop = (_bus_next_stop + 1) % _bus_stop_offsets.size()
+    else:
+        _bus_follow.progress = fposmod(_bus_follow.progress + _bus_speed * delta, length)
 
 func _add_btn(parent: Node, label_txt: String, cb: Callable) -> void:
-\tvar b := Button.new()
-\tb.text = label_txt
-\tb.pressed.connect(cb)
-\tparent.add_child(b)
+    var b := Button.new()
+    b.text = label_txt
+    b.pressed.connect(cb)
+    parent.add_child(b)
 
 func _interact() -> void:
-\tif player != null:
-\t\tplayer.interact()
+    if player != null:
+        player.interact()
 
 func _toggle_flashlight() -> void:
-\tif player != null:
-\t\tplayer.flashlight.visible = not player.flashlight.visible
-\t\tGameState.notify("Фонарик " + ("включён" if player.flashlight.visible else "выключен"), 1.5)
+    if player != null:
+        player.flashlight.visible = not player.flashlight.visible
+        GameState.notify("Фонарик " + ("включён" if player.flashlight.visible else "выключен"), 1.5)
 
 func _tp_apt() -> void:
-\tplayer.global_position = Vector3(45.4, 2.7, 79.0)
+    player.global_position = Vector3(45.4, 2.7, 79.0)
 
 func _tp_kiosk() -> void:
-\tplayer.global_position = Vector3(0.0, 0.3, 4.2)
+    player.global_position = Vector3(0.0, 0.3, 4.2)
 
 func _toggle_tv() -> void:
-\tGameState.state["tv_on"] = not bool(GameState.state["tv_on"])
-\tGameState.state["tv_channel"] = (int(GameState.state["tv_channel"]) % 10) + 1
-\tAudioManager.set_tv(Vector3(44.6, 3.35, 75.1), bool(GameState.state["tv_on"]), int(GameState.state["tv_channel"]))
-\tGameState.notify("ТВ Рубин: канал %d" % int(GameState.state["tv_channel"]), 2.0)
+    GameState.state["tv_on"] = not bool(GameState.state["tv_on"])
+    GameState.state["tv_channel"] = (int(GameState.state["tv_channel"]) % 10) + 1
+    AudioManager.set_tv(Vector3(44.6, 3.35, 75.1), bool(GameState.state["tv_on"]), int(GameState.state["tv_channel"]))
+    GameState.notify("ТВ Рубин: канал %d" % int(GameState.state["tv_channel"]), 2.0)
 
 func _toggle_radio() -> void:
-\tGameState.state["radio_on"] = not bool(GameState.state["radio_on"])
-\tAudioManager.set_radio(Vector3(40.8, 3.45, 75.0), bool(GameState.state["radio_on"]))
+    GameState.state["radio_on"] = not bool(GameState.state["radio_on"])
+    AudioManager.set_radio(Vector3(40.8, 3.45, 75.0), bool(GameState.state["radio_on"]))
 
 func _do_save() -> void:
-\tGameState.state["player_position"] = [player.global_position.x, player.global_position.y, player.global_position.z]
-\tGameState.save_game()
+    GameState.state["player_position"] = [player.global_position.x, player.global_position.y, player.global_position.z]
+    GameState.save_game()
 
 func _do_load() -> void:
-\tif GameState.load_game():
-\t\tvar p: Variant = GameState.state.get("player_position", [0.0, 0.3, 4.2])
-\t\tif p is Array and p.size() == 3:
-\t\t\tplayer.global_position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+    if GameState.load_game():
+        var p: Variant = GameState.state.get("player_position", [0.0, 0.3, 4.2])
+        if p is Array and p.size() == 3:
+            player.global_position = Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 func _toggle_admin() -> void:
-\t_admin_box.visible = not _admin_box.visible
+    _admin_box.visible = not _admin_box.visible
 
 func _unlock_admin() -> void:
-\tif _admin_in.text == GameState.ADMIN_CODE:
-\t\tGameState.admin_enabled = true
-\t\t_admin_tools.visible = true
-\t\tGameState.notify("Админ-панель открыта", 2.0)
+    if _admin_in.text == GameState.ADMIN_CODE:
+        GameState.admin_enabled = true
+        _admin_tools.visible = true
+        GameState.notify("Админ-панель открыта", 2.0)
 
 func _add_5000() -> void:
-\tGameState.add_money(5000)
+    GameState.add_money(5000)
 
 func _on_toast(m: String, d: float) -> void:
-\t_toast_lbl.text = m
-\t_toast_t = d
+    _toast_lbl.text = m
+    _toast_t = d
 
 func _on_prompt(t: String) -> void:
-\t_prompt_lbl.text = t
+    _prompt_lbl.text = t
 
 func _build_hud() -> void:
-\tvar hud := CanvasLayer.new()
-\tadd_child(hud)
-\t_dialog_box = PanelContainer.new()
-\t_dialog_box.visible = false
-\t_dialog_box.position = Vector2(280, 180)
-\t_dialog_box.custom_minimum_size = Vector2(720, 230)
-\tvar dialog_col := VBoxContainer.new()
-\t_dialog_name = Label.new()
-\t_dialog_name.add_theme_font_size_override("font_size", 24)
-\tdialog_col.add_child(_dialog_name)
-\t_dialog_text = Label.new()
-\t_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-\t_dialog_text.custom_minimum_size = Vector2(680, 120)
-\tdialog_col.add_child(_dialog_text)
-\t_add_btn(dialog_col, "Продолжить", _close_dialog)
-\t_dialog_box.add_child(dialog_col)
-\thud.add_child(_dialog_box)
+    var hud := CanvasLayer.new()
+    add_child(hud)
+    _dialog_box = PanelContainer.new()
+    _dialog_box.visible = false
+    _dialog_box.position = Vector2(280, 180)
+    _dialog_box.custom_minimum_size = Vector2(720, 230)
+    var dialog_col := VBoxContainer.new()
+    _dialog_name = Label.new()
+    _dialog_name.add_theme_font_size_override("font_size", 24)
+    dialog_col.add_child(_dialog_name)
+    _dialog_text = Label.new()
+    _dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _dialog_text.custom_minimum_size = Vector2(680, 120)
+    dialog_col.add_child(_dialog_text)
+    _add_btn(dialog_col, "Продолжить", _close_dialog)
+    _dialog_box.add_child(dialog_col)
+    hud.add_child(_dialog_box)
 
-\t_kiosk_panel = PanelContainer.new()
-\t_kiosk_panel.visible = false
-\t_kiosk_panel.position = Vector2(130, 70)
-\t_kiosk_panel.custom_minimum_size = Vector2(1020, 580)
-\tvar kiosk_col := VBoxContainer.new()
-\tvar kiosk_title := Label.new()
-\tkiosk_title.text = "СОЮЗПЕЧАТЬ · Склад и торговля"
-\tkiosk_title.add_theme_font_size_override("font_size", 24)
-\tkiosk_col.add_child(kiosk_title)
-\t_kiosk_money_lbl = Label.new()
-\tkiosk_col.add_child(_kiosk_money_lbl)
-\tvar kiosk_scroll := ScrollContainer.new()
-\tkiosk_scroll.custom_minimum_size = Vector2(980, 440)
-\tkiosk_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-\t_kiosk_list = VBoxContainer.new()
-\t_kiosk_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-\tkiosk_scroll.add_child(_kiosk_list)
-\tkiosk_col.add_child(kiosk_scroll)
-\t_add_btn(kiosk_col, "Закрыть", _close_kiosk)
-\t_kiosk_panel.add_child(kiosk_col)
-\thud.add_child(_kiosk_panel)
+    _kiosk_panel = PanelContainer.new()
+    _kiosk_panel.visible = false
+    _kiosk_panel.position = Vector2(130, 70)
+    _kiosk_panel.custom_minimum_size = Vector2(1020, 580)
+    var kiosk_col := VBoxContainer.new()
+    var kiosk_title := Label.new()
+    kiosk_title.text = "СОЮЗПЕЧАТЬ · Склад и торговля"
+    kiosk_title.add_theme_font_size_override("font_size", 24)
+    kiosk_col.add_child(kiosk_title)
+    _kiosk_money_lbl = Label.new()
+    kiosk_col.add_child(_kiosk_money_lbl)
+    var kiosk_scroll := ScrollContainer.new()
+    kiosk_scroll.custom_minimum_size = Vector2(980, 440)
+    kiosk_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _kiosk_list = VBoxContainer.new()
+    _kiosk_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    kiosk_scroll.add_child(_kiosk_list)
+    kiosk_col.add_child(kiosk_scroll)
+    _add_btn(kiosk_col, "Закрыть", _close_kiosk)
+    _kiosk_panel.add_child(kiosk_col)
+    hud.add_child(_kiosk_panel)
 
-\t_top_lbl = Label.new()
-\t_top_lbl.position = Vector2(18, 14)
-\thud.add_child(_top_lbl)
-\t_prompt_lbl = Label.new()
-\t_prompt_lbl.position = Vector2(440, 620)
-\thud.add_child(_prompt_lbl)
-\t_toast_lbl = Label.new()
-\t_toast_lbl.position = Vector2(360, 56)
-\thud.add_child(_toast_lbl)
-\tvar row := HBoxContainer.new()
-\trow.position = Vector2(720, 14)
-\thud.add_child(row)
-\t_add_btn(row, "Говорить", _interact)
-\t_add_btn(row, "Фонарик", _toggle_flashlight)
-\t_add_btn(row, "Кв.4", _tp_apt)
-\t_add_btn(row, "Ларёк", _tp_kiosk)
-\t_add_btn(row, "ТВ", _toggle_tv)
-\t_add_btn(row, "Радио", _toggle_radio)
-\t_add_btn(row, "Сохр", _do_save)
-\t_add_btn(row, "Загр", _do_load)
-\t_add_btn(row, "Админ", _toggle_admin)
+    _top_lbl = Label.new()
+    _top_lbl.position = Vector2(18, 14)
+    hud.add_child(_top_lbl)
+    _prompt_lbl = Label.new()
+    _prompt_lbl.position = Vector2(440, 620)
+    hud.add_child(_prompt_lbl)
+    _toast_lbl = Label.new()
+    _toast_lbl.position = Vector2(360, 56)
+    hud.add_child(_toast_lbl)
+    var row := HBoxContainer.new()
+    row.position = Vector2(720, 14)
+    hud.add_child(row)
+    _add_btn(row, "Говорить", _interact)
+    _add_btn(row, "Фонарик", _toggle_flashlight)
+    _add_btn(row, "Кв.4", _tp_apt)
+    _add_btn(row, "Ларёк", _tp_kiosk)
+    _add_btn(row, "ТВ", _toggle_tv)
+    _add_btn(row, "Радио", _toggle_radio)
+    _add_btn(row, "Сохр", _do_save)
+    _add_btn(row, "Загр", _do_load)
+    _add_btn(row, "Админ", _toggle_admin)
 
-\t_admin_box = PanelContainer.new()
-\t_admin_box.visible = false
-\t_admin_box.position = Vector2(440, 180)
-\tvar vb := VBoxContainer.new()
-\t_admin_in = LineEdit.new()
-\t_admin_in.placeholder_text = "Код (larek1992)"
-\t_admin_in.secret = true
-\tvb.add_child(_admin_in)
-\t_add_btn(vb, "Открыть админку", _unlock_admin)
-\t_admin_tools = VBoxContainer.new()
-\t_admin_tools.visible = false
-\t_add_btn(_admin_tools, "+5000 руб.", _add_5000)
-\tvb.add_child(_admin_tools)
-\t_admin_box.add_child(vb)
-\thud.add_child(_admin_box)
+    _admin_box = PanelContainer.new()
+    _admin_box.visible = false
+    _admin_box.position = Vector2(440, 180)
+    var vb := VBoxContainer.new()
+    _admin_in = LineEdit.new()
+    _admin_in.placeholder_text = "Код (larek1992)"
+    _admin_in.secret = true
+    vb.add_child(_admin_in)
+    _add_btn(vb, "Открыть админку", _unlock_admin)
+    _admin_tools = VBoxContainer.new()
+    _admin_tools.visible = false
+    _add_btn(_admin_tools, "+5000 руб.", _add_5000)
+    vb.add_child(_admin_tools)
+    _admin_box.add_child(vb)
+    hud.add_child(_admin_box)
 
-\tGameState.toast_requested.connect(_on_toast)
-\tplayer.prompt_changed.connect(_on_prompt)
+    GameState.toast_requested.connect(_on_toast)
+    player.prompt_changed.connect(_on_prompt)
 
 func _process(delta: float) -> void:
-\t_update_bus(delta)
-\tif _toast_t > 0.0:
-\t\t_toast_t -= delta
-\t\tif _toast_t <= 0.0:
-\t\t\t_toast_lbl.text = ""
-\tif _environment != null:
-\t\t_environment.fog_density = 0.004 + GameState.clock.fog * 0.018
-\tif _fridge_door_pivot != null:
-\t\t_fridge_door_pivot.rotation.y = -GameState.fridge.door_angle
-\tif _fridge_freezer_pivot != null:
-\t\t_fridge_freezer_pivot.rotation.y = -GameState.fridge.freezer_angle
-\tif _fridge_light != null:
-\t\t_fridge_light.visible = GameState.fridge.light_on
-\t_top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
+    _update_bus(delta)
+    if _toast_t > 0.0:
+        _toast_t -= delta
+        if _toast_t <= 0.0:
+            _toast_lbl.text = ""
+    if _environment != null:
+        _environment.fog_density = 0.004 + GameState.clock.fog * 0.018
+    if _fridge_door_pivot != null:
+        _fridge_door_pivot.rotation.y = -GameState.fridge.door_angle
+    if _fridge_freezer_pivot != null:
+        _fridge_freezer_pivot.rotation.y = -GameState.fridge.freezer_angle
+    if _fridge_light != null:
+        _fridge_light.visible = GameState.fridge.light_on
+    _top_lbl.text = "1992 | %s | %s | %d руб. | Build 248 Godot 4.3" % [GameState.format_clock(), GameState.clock.weather_name, int(GameState.state["money"])]
 
 func _input(event: InputEvent) -> void:
-\tif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-\t\t_interact()
-\telif event is InputEventScreenTouch:
-\t\tvar ev := event as InputEventScreenTouch
-\t\tvar hw := get_viewport().get_visible_rect().size.x * 0.5
-\t\tif ev.pressed:
-\t\t\tif ev.position.x < hw and _joy_id == -1:
-\t\t\t\t_joy_id = ev.index
-\t\t\t\t_joy_orig = ev.position
-\t\t\telif ev.position.x >= hw and _look_id == -1:
-\t\t\t\t_look_id = ev.index
-\t\telse:
-\t\t\tif ev.index == _joy_id:
-\t\t\t\t_joy_id = -1
-\t\t\t\tplayer.touch_move = Vector2.ZERO
-\t\t\telif ev.index == _look_id:
-\t\t\t\t_look_id = -1
-\telif event is InputEventScreenDrag:
-\t\tvar dev := event as InputEventScreenDrag
-\t\tif dev.index == _joy_id:
-\t\t\tplayer.touch_move = ((dev.position - _joy_orig) / 80.0).limit_length(1.0)
-\t\telif dev.index == _look_id:
-\t\t\tplayer.apply_look(dev.relative * 0.0045)
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+        _interact()
+    elif event is InputEventScreenTouch:
+        var ev := event as InputEventScreenTouch
+        var hw := get_viewport().get_visible_rect().size.x * 0.5
+        if ev.pressed:
+            if ev.position.x < hw and _joy_id == -1:
+                _joy_id = ev.index
+                _joy_orig = ev.position
+            elif ev.position.x >= hw and _look_id == -1:
+                _look_id = ev.index
+        else:
+            if ev.index == _joy_id:
+                _joy_id = -1
+                player.touch_move = Vector2.ZERO
+            elif ev.index == _look_id:
+                _look_id = -1
+    elif event is InputEventScreenDrag:
+        var dev := event as InputEventScreenDrag
+        if dev.index == _joy_id:
+            player.touch_move = ((dev.position - _joy_orig) / 80.0).limit_length(1.0)
+        elif dev.index == _look_id:
+            player.apply_look(dev.relative * 0.0045)
 ''')
 
 
