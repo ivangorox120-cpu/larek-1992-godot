@@ -177,42 +177,126 @@ const BUILD := 248
 const SAVE_PATH := "user://larek1992.sav"
 const ADMIN_CODE := "larek1992"
 const INTERCOM_CODE := "1992"
+const InventoryModel = preload("res://scripts/core/inventory.gd")
+const EconomyModel = preload("res://scripts/core/kiosk_economy.gd")
+const DoorRulesModel = preload("res://scripts/core/door_rules.gd")
+const DayCycleModel = preload("res://scripts/core/day_cycle.gd")
+
 var admin_enabled: bool = false
 var is_playing_guitar: bool = false
 var guitar_hint_timer: float = 0.0
+var inventory = InventoryModel.new()
+var economy = EconomyModel.new()
+var doors = DoorRulesModel.new()
+var clock = DayCycleModel.new()
 var state: Dictionary = {
-\t"build": 248, "year": 1992, "month": 11, "day": 14, "hour": 8.25,
-\t"money": 1500, "hunger": 82.0, "thirst": 80.0, "energy": 88.0,
-\t"seller": false, "apt_door_locked": true, "has_apt_key": true,
-\t"held_item": "", "tv_on": false, "tv_channel": 1, "radio_on": false,
-\t"kiosk_stock": {"bread": 6, "sausage": 4, "vodka": 3, "beer": 6, "cig": 8, "stew": 4},
-\t"prices": {"bread": 25, "sausage": 180, "vodka": 320, "beer": 65, "cig": 45, "stew": 140}
+	"build": 248, "year": 1992, "month": 11, "day": 14, "hour": 8.25,
+	"money": 5000, "hunger": 82.0, "thirst": 80.0, "energy": 88.0,
+	"seller": false, "apt_door_locked": true, "has_apt_key": true,
+	"held_item": "", "tv_on": false, "tv_channel": 1, "radio_on": false,
+	"kiosk_stock": {}, "prices": {}
 }
 
+func _ready() -> void:
+	economy.new_game()
+	_sync_economy_state()
+	clock.year = int(state["year"])
+	clock.month = int(state["month"])
+	clock.day = int(state["day"])
+	clock.hour = 8
+	clock.minute = 15
+
 func _process(delta: float) -> void:
-\tif guitar_hint_timer > 0.0:
-\t\tguitar_hint_timer = maxf(0.0, guitar_hint_timer - delta)
-\tstate["hour"] = fmod(float(state["hour"]) + delta / 60.0, 24.0)
+	if guitar_hint_timer > 0.0:
+		guitar_hint_timer = maxf(0.0, guitar_hint_timer - delta)
+	clock.update(delta)
+	doors.tick(delta)
+	state["year"] = clock.year
+	state["month"] = clock.month
+	state["day"] = clock.day
+	state["hour"] = float(clock.hour) + float(clock.minute) / 60.0
+	state["money"] = economy.money
+	state["apt_door_locked"] = doors.apartment_door_locked
+	_sync_economy_state()
+
+func _sync_economy_state() -> void:
+	var stock_copy: Dictionary = {}
+	for id in economy.stock:
+		stock_copy[id] = economy.quantity(id)
+	state["kiosk_stock"] = stock_copy
+	state["prices"] = economy.prices.duplicate(true)
 
 func notify(msg: String, dur: float = 3.0) -> void:
-\ttoast_requested.emit(msg, dur)
+	toast_requested.emit(msg, dur)
 
 func add_money(v: int) -> void:
-\tstate["money"] = maxi(0, int(state["money"]) + v)
-\tstate_changed.emit()
+	if economy.earn(v):
+		state["money"] = economy.money
+		state_changed.emit()
 
 func format_clock() -> String:
-\tvar h := int(floor(float(state["hour"]))) % 24
-\tvar m := int(floor((float(state["hour"]) - floor(float(state["hour"]))) * 60.0)) % 60
-\treturn "%02d:%02d" % [h, m]
+	return clock.format_clock()
 
 func save_game() -> void:
-\tstate["seller"] = false
-\tvar f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-\tif f != null:
-\t\tf.store_string(JSON.stringify(state))
-\t\tf.close()
-\t\tnotify("Сохранено (Build 248 · Godot 4.3)", 2.0)
+	state["seller"] = false
+	_sync_economy_state()
+	var payload := {
+		"version": 2,
+		"state": state.duplicate(true),
+		"inventory": inventory.capture(),
+		"economy": economy.capture(),
+		"doors": doors.capture(),
+		"clock": clock.capture()
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		notify("Ошибка сохранения", 2.0)
+		return
+	f.store_string(JSON.stringify(payload))
+	f.close()
+	notify("Сохранено (Build 248 · Godot 4.3)", 2.0)
+
+func load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		notify("Сохранение не найдено", 2.0)
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		notify("Ошибка чтения сохранения", 2.0)
+		return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not parsed is Dictionary or int(parsed.get("version", 0)) != 2:
+		notify("Файл сохранения повреждён или несовместим", 2.0)
+		return false
+	var next_inventory = InventoryModel.new()
+	var next_economy = EconomyModel.new()
+	var next_doors = DoorRulesModel.new()
+	var next_clock = DayCycleModel.new()
+	if not next_inventory.restore(parsed.get("inventory", {})):
+		notify("Ошибка данных инвентаря", 2.0)
+		return false
+	if not next_economy.restore(parsed.get("economy", {})):
+		notify("Ошибка данных торговли", 2.0)
+		return false
+	if not next_doors.restore(parsed.get("doors", {})):
+		notify("Ошибка данных дверей", 2.0)
+		return false
+	if not next_clock.restore(parsed.get("clock", {})):
+		notify("Ошибка даты и времени", 2.0)
+		return false
+	if not parsed.state is Dictionary:
+		notify("Ошибка состояния игры", 2.0)
+		return false
+	inventory = next_inventory
+	economy = next_economy
+	doors = next_doors
+	clock = next_clock
+	state = parsed.state.duplicate(true)
+	_sync_economy_state()
+	state_changed.emit()
+	notify("Загрузка завершена", 2.0)
+	return true
 ''')
 
 w("scripts/autoload/audio_manager.gd", '''
@@ -881,6 +965,26 @@ func try_open_apartment(key_in_hand: bool) -> bool:
 	apartment_door_locked = false
 	apartment_door_open = true
 	state_changed.emit()
+	return true
+
+func capture() -> Dictionary:
+	return {
+		"entrance_release_timer": entrance_release_timer,
+		"exit_button_pressed": exit_button_pressed,
+		"entrance_door_open": entrance_door_open,
+		"apartment_door_open": apartment_door_open,
+		"apartment_door_locked": apartment_door_locked
+	}
+
+func restore(data: Dictionary) -> bool:
+	var timer := float(data.get("entrance_release_timer", -1.0))
+	if not is_finite(timer) or timer < 0.0 or timer > INTERCOM_RELEASE_SECONDS:
+		return false
+	entrance_release_timer = timer
+	exit_button_pressed = bool(data.get("exit_button_pressed", false))
+	entrance_door_open = bool(data.get("entrance_door_open", false))
+	apartment_door_open = bool(data.get("apartment_door_open", false))
+	apartment_door_locked = bool(data.get("apartment_door_locked", true))
 	return true
 ''')
 
