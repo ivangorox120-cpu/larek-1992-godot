@@ -2090,6 +2090,14 @@ func attach(bottom_height: float = 0.0, top_height: float = -1.0) -> bool:
     state = ClimbState.AT_BOTTOM
     return true
 
+func attach_at_top(bottom_height: float = 0.0, top_height: float = -1.0) -> bool:
+    if not attach(bottom_height, top_height):
+        return false
+    height = max_height
+    joystick = 0.0
+    state = ClimbState.AT_TOP
+    return true
+
 func detach() -> void:
     state = ClimbState.DETACHED
     joystick = 0.0
