@@ -716,6 +716,9 @@ var _intercom_input: LineEdit
 var _inventory_panel: PanelContainer
 var _inventory_list: VBoxContainer
 var _inventory_hand_lbl: Label
+var _inventory_button: Button
+var _guitar_hint_lbl: Label
+var _held_guitar: Node3D
 var _kiosk_panel: PanelContainer
 var _kiosk_list: VBoxContainer
 var _kiosk_money_lbl: Label
